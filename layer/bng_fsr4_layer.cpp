@@ -698,7 +698,7 @@ FfxApiResource MakeFfxResource(VkImage image, const ImageInfo& info, bool is_out
     ici.samples = VK_SAMPLE_COUNT_1_BIT;
     ici.usage = info.usage;
     const FfxApiResourceDescription desc = ffxApiGetImageResourceDescriptionVK(
-        image, ici, is_output ? FFX_API_RESOURCE_USAGE_UAV : 0u);
+        image, ici, is_output ? uint32_t(FFX_API_RESOURCE_USAGE_UAV) : 0u);
     return ffxApiGetResourceVK(
         reinterpret_cast<void*>(image), desc,
         is_output ? FFX_API_RESOURCE_STATE_UNORDERED_ACCESS : FFX_API_RESOURCE_STATE_COMMON);
@@ -741,8 +741,9 @@ bool EnsureFfxContext(Dev* dev, uint32_t rw, uint32_t rh, uint32_t ow, uint32_t 
     ffxCreateContextDescUpscale cc{};
     cc.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE;
     cc.header.pNext = &ver.header;
-    cc.flags = FFX_UPSCALE_ENABLE_HIGH_DYNAMIC_RANGE | FFX_UPSCALE_ENABLE_DEPTH_INVERTED |
-               (g_f4.enable_auto_exposure ? FFX_UPSCALE_ENABLE_AUTO_EXPOSURE : 0u);
+    cc.flags = uint32_t(FFX_UPSCALE_ENABLE_HIGH_DYNAMIC_RANGE) |
+               uint32_t(FFX_UPSCALE_ENABLE_DEPTH_INVERTED) |
+               (g_f4.enable_auto_exposure ? uint32_t(FFX_UPSCALE_ENABLE_AUTO_EXPOSURE) : 0u);
     cc.maxRenderSize = {std::max(rw, ow), std::max(rh, oh)};
     cc.maxUpscaleSize = {ow, oh};
     cc.fpMessage = FfxMessageCallback;

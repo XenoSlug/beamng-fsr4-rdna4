@@ -240,7 +240,8 @@ VkFormat vk_format(uint32_t fmt, uint32_t usage, bool uav, VkImageAspectFlags* v
     if (depth || stencil) {
         if (view_aspect) *view_aspect = depth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_STENCIL_BIT;
         if (barrier_aspect) {
-            *barrier_aspect = (depth ? VK_IMAGE_ASPECT_DEPTH_BIT : 0u) | (stencil ? VK_IMAGE_ASPECT_STENCIL_BIT : 0u);
+            *barrier_aspect = (depth ? VkImageAspectFlags(VK_IMAGE_ASPECT_DEPTH_BIT) : 0u) |
+                              (stencil ? VkImageAspectFlags(VK_IMAGE_ASPECT_STENCIL_BIT) : 0u);
         }
         switch (fmt) {
         case FFX_API_SURFACE_FORMAT_R32_FLOAT:
@@ -617,7 +618,8 @@ struct Recorder {
         m.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_UNIFORM_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
         c.vk.CmdPipelineBarrier(
             cb,
-            VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT | (transfer_before ? VK_PIPELINE_STAGE_HOST_BIT : 0u),
+            VkPipelineStageFlags(VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT) |
+                (transfer_before ? VkPipelineStageFlags(VK_PIPELINE_STAGE_HOST_BIT) : 0u),
             VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1, &m, 0, nullptr, 0, nullptr);
     }
 
@@ -1202,8 +1204,10 @@ ffxReturnCode_t ffxQuery(ffxContext* context, ffxQueryDescHeader* desc) {
     case FFX_API_QUERY_DESC_TYPE_UPSCALE_GET_RESOURCE_REQUIREMENTS: {
         auto* q = reinterpret_cast<ffxQueryDescUpscaleGetResourceRequirements*>(desc);
         const uint32_t cf = (context && *context) ? reinterpret_cast<Context*>(*context)->flags : 0u;
-        q->required_resources = FFX_API_QUERY_RESOURCE_INPUT_COLOR | FFX_API_QUERY_RESOURCE_INPUT_DEPTH | FFX_API_QUERY_RESOURCE_INPUT_MV |
-                                ((cf & FFX_UPSCALE_ENABLE_AUTO_EXPOSURE) ? 0u : FFX_API_QUERY_RESOURCE_INPUT_EXPOSURE);
+        q->required_resources = uint32_t(FFX_API_QUERY_RESOURCE_INPUT_COLOR) |
+                                uint32_t(FFX_API_QUERY_RESOURCE_INPUT_DEPTH) |
+                                uint32_t(FFX_API_QUERY_RESOURCE_INPUT_MV) |
+                                ((cf & FFX_UPSCALE_ENABLE_AUTO_EXPOSURE) ? 0u : uint32_t(FFX_API_QUERY_RESOURCE_INPUT_EXPOSURE));
         q->optional_resources = 0;
         return FFX_API_RETURN_OK;
     }

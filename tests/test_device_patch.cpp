@@ -6,6 +6,7 @@
 #include <cstring>
 #include <iostream>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -268,7 +269,7 @@ void TestPNextPatching() {
         assert(bng_fsr4::HasNoDuplicateFeatureSTypes(out->pNext));
     }
 
-    // Case B: Existing VkLayerDeviceCreateInfo + VkPhysicalDeviceFeatures2 + Vulkan11/12/13
+    // Case B: Existing VkLayerDeviceCreateInfo + VkPhysicalDeviceFeatures2 + Vulkan11/12/13 (RAII save/restore)
     {
         VkLayerDeviceLink links[2]{};
         links[0].pNext = &links[1];
@@ -302,37 +303,53 @@ void TestPNextPatching() {
         ci.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
         ci.pNext = &ldci;
 
-        const auto patched = bng_fsr4::PatchDeviceCreateInfo(&ci, support, links[0].pNext);
-        assert(patched.patched);
-        const VkDeviceCreateInfo* out = patched.get();
-        assert(out->pEnabledFeatures == nullptr);
-        assert(bng_fsr4::HasNoDuplicateFeatureSTypes(out->pNext));
+        {
+            const auto patched = bng_fsr4::PatchDeviceCreateInfo(&ci, support);
+            assert(patched.patched);
+            const VkDeviceCreateInfo* out = patched.get();
+            assert(out->pEnabledFeatures == nullptr);
+            assert(bng_fsr4::HasNoDuplicateFeatureSTypes(out->pNext));
 
-        // Verify caller's existing structs were NOT mutated in-place (deep copy).
+            // Loader node & caller structs remain untouched in pointer identity and order.
+            const auto* out_ld = FindConst<VkLayerDeviceCreateInfo>(out->pNext, VK_STRUCTURE_TYPE_LOADER_DEVICE_CREATE_INFO);
+            assert(out_ld == &ldci && out_ld->u.pLayerInfo == &links[0] && out_ld->pNext == &f2);
+            const auto* out_f2 = FindConst<VkPhysicalDeviceFeatures2>(out->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2);
+            assert(out_f2 == &f2);
+            assert(out_f2->features.robustBufferAccess == VK_TRUE);
+            assert(out_f2->features.shaderInt16 == VK_TRUE);
+            assert(out_f2->features.shaderStorageImageWriteWithoutFormat == VK_TRUE);
+            assert(out_f2->features.shaderStorageImageExtendedFormats == VK_TRUE);
+            const auto* out_f11 = FindConst<VkPhysicalDeviceVulkan11Features>(out->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES);
+            assert(out_f11 == &f11 && out_f11->storageBuffer16BitAccess == VK_TRUE && out_f11->variablePointers == VK_TRUE && out_f11->variablePointersStorageBuffer == VK_TRUE);
+            const auto* out_f12 = FindConst<VkPhysicalDeviceVulkan12Features>(out->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES);
+            assert(out_f12 == &f12 && out_f12->timelineSemaphore == VK_TRUE && out_f12->shaderInt8 == VK_TRUE && out_f12->shaderFloat16 == VK_TRUE && out_f12->vulkanMemoryModel == VK_TRUE && out_f12->vulkanMemoryModelDeviceScope == VK_TRUE);
+            const auto* out_f13 = FindConst<VkPhysicalDeviceVulkan13Features>(out->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES);
+            assert(out_f13 == &f13 && out_f13->synchronization2 == VK_TRUE && out_f13->subgroupSizeControl == VK_TRUE && out_f13->computeFullSubgroups == VK_TRUE);
+            const auto* out_coop = FindConst<VkPhysicalDeviceCooperativeMatrixFeaturesKHR>(out->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_FEATURES_KHR);
+            assert(out_coop && out_coop->cooperativeMatrix == VK_TRUE);
+            const auto* out_fp8 = FindConst<VkPhysicalDeviceShaderFloat8FeaturesEXT>(out->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT8_FEATURES_EXT);
+            assert(out_fp8 && out_fp8->shaderFloat8 == VK_TRUE && out_fp8->shaderFloat8CooperativeMatrix == VK_TRUE);
+            const auto* out_deriv = FindConst<VkPhysicalDeviceComputeShaderDerivativesFeaturesKHR>(out->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COMPUTE_SHADER_DERIVATIVES_FEATURES_KHR);
+            assert(out_deriv && out_deriv->computeDerivativeGroupLinear == VK_TRUE);
+        }
+
+        // After RAII guard exits scope, all flipped caller fields must be restored cleanly.
+        assert(f2.features.robustBufferAccess == VK_TRUE);
+        assert(f2.features.shaderInt16 == VK_FALSE);
+        assert(f2.features.shaderStorageImageWriteWithoutFormat == VK_FALSE);
+        assert(f2.features.shaderStorageImageExtendedFormats == VK_FALSE);
+        assert(f11.storageBuffer16BitAccess == VK_FALSE);
+        assert(f11.variablePointers == VK_FALSE);
+        assert(f11.variablePointersStorageBuffer == VK_FALSE);
+        assert(f12.timelineSemaphore == VK_TRUE);
         assert(f12.shaderInt8 == VK_FALSE);
+        assert(f12.shaderFloat16 == VK_FALSE);
+        assert(f12.vulkanMemoryModel == VK_FALSE);
+        assert(f12.vulkanMemoryModelDeviceScope == VK_FALSE);
+        assert(f13.synchronization2 == VK_TRUE);
         assert(f13.subgroupSizeControl == VK_FALSE);
+        assert(f13.computeFullSubgroups == VK_FALSE);
         assert(ldci.u.pLayerInfo == &links[0]);
-
-        // Verify deep-copied structs were patched in-place and existing flags preserved.
-        const auto* out_ld = FindConst<VkLayerDeviceCreateInfo>(out->pNext, VK_STRUCTURE_TYPE_LOADER_DEVICE_CREATE_INFO);
-        assert(out_ld && out_ld != &ldci && out_ld->u.pLayerInfo == &links[1]);
-        const auto* out_f2 = FindConst<VkPhysicalDeviceFeatures2>(out->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2);
-        assert(out_f2 && out_f2 != &f2);
-        assert(out_f2->features.robustBufferAccess == VK_TRUE);
-        assert(out_f2->features.shaderInt16 == VK_TRUE);
-        assert(out_f2->features.shaderStorageImageWriteWithoutFormat == VK_TRUE);
-        const auto* out_f11 = FindConst<VkPhysicalDeviceVulkan11Features>(out->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES);
-        assert(out_f11 && out_f11->storageBuffer16BitAccess == VK_TRUE && out_f11->variablePointers == VK_TRUE && out_f11->variablePointersStorageBuffer == VK_TRUE);
-        const auto* out_f12 = FindConst<VkPhysicalDeviceVulkan12Features>(out->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES);
-        assert(out_f12 && out_f12->timelineSemaphore == VK_TRUE && out_f12->shaderInt8 == VK_TRUE && out_f12->shaderFloat16 == VK_TRUE && out_f12->vulkanMemoryModel == VK_TRUE && out_f12->vulkanMemoryModelDeviceScope == VK_TRUE);
-        const auto* out_f13 = FindConst<VkPhysicalDeviceVulkan13Features>(out->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES);
-        assert(out_f13 && out_f13->synchronization2 == VK_TRUE && out_f13->subgroupSizeControl == VK_TRUE && out_f13->computeFullSubgroups == VK_TRUE);
-        const auto* out_coop = FindConst<VkPhysicalDeviceCooperativeMatrixFeaturesKHR>(out->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_FEATURES_KHR);
-        assert(out_coop && out_coop->cooperativeMatrix == VK_TRUE);
-        const auto* out_fp8 = FindConst<VkPhysicalDeviceShaderFloat8FeaturesEXT>(out->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT8_FEATURES_EXT);
-        assert(out_fp8 && out_fp8->shaderFloat8 == VK_TRUE && out_fp8->shaderFloat8CooperativeMatrix == VK_TRUE);
-        const auto* out_deriv = FindConst<VkPhysicalDeviceComputeShaderDerivativesFeaturesKHR>(out->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COMPUTE_SHADER_DERIVATIVES_FEATURES_KHR);
-        assert(out_deriv && out_deriv->computeDerivativeGroupLinear == VK_TRUE);
     }
 
     // Case C: Legacy promoted structs (16BitStorage + ShaderFloat16Int8 + SubgroupSizeControl) must NOT add conflicting Vulkan11/12/13 structs
@@ -350,19 +367,186 @@ void TestPNextPatching() {
         ci.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
         ci.pNext = &s16;
 
-        const auto patched = bng_fsr4::PatchDeviceCreateInfo(&ci, support);
-        assert(patched.patched);
-        const VkDeviceCreateInfo* out = patched.get();
-        assert(bng_fsr4::HasNoDuplicateFeatureSTypes(out->pNext));
-        assert(FindConst<VkPhysicalDeviceVulkan11Features>(out->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES) == nullptr);
-        assert(FindConst<VkPhysicalDeviceVulkan12Features>(out->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES) == nullptr);
-        assert(FindConst<VkPhysicalDeviceVulkan13Features>(out->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES) == nullptr);
-        const auto* out_s16 = FindConst<VkPhysicalDevice16BitStorageFeatures>(out->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_16BIT_STORAGE_FEATURES);
-        assert(out_s16 && out_s16->storageBuffer16BitAccess == VK_TRUE);
-        const auto* out_vmm = FindConst<VkPhysicalDeviceVulkanMemoryModelFeatures>(out->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_MEMORY_MODEL_FEATURES);
-        assert(out_vmm && out_vmm->vulkanMemoryModel == VK_TRUE && out_vmm->vulkanMemoryModelDeviceScope == VK_TRUE);
-        const auto* out_ssc = FindConst<VkPhysicalDeviceSubgroupSizeControlFeatures>(out->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_SIZE_CONTROL_FEATURES);
-        assert(out_ssc && out_ssc->subgroupSizeControl == VK_TRUE && out_ssc->computeFullSubgroups == VK_TRUE);
+        {
+            const auto patched = bng_fsr4::PatchDeviceCreateInfo(&ci, support);
+            assert(patched.patched);
+            const VkDeviceCreateInfo* out = patched.get();
+            assert(bng_fsr4::HasNoDuplicateFeatureSTypes(out->pNext));
+            assert(FindConst<VkPhysicalDeviceVulkan11Features>(out->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES) == nullptr);
+            assert(FindConst<VkPhysicalDeviceVulkan12Features>(out->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES) == nullptr);
+            assert(FindConst<VkPhysicalDeviceVulkan13Features>(out->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES) == nullptr);
+            const auto* out_s16 = FindConst<VkPhysicalDevice16BitStorageFeatures>(out->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_16BIT_STORAGE_FEATURES);
+            assert(out_s16 == &s16 && out_s16->storageBuffer16BitAccess == VK_TRUE);
+            const auto* out_vmm = FindConst<VkPhysicalDeviceVulkanMemoryModelFeatures>(out->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_MEMORY_MODEL_FEATURES);
+            assert(out_vmm && out_vmm->vulkanMemoryModel == VK_TRUE && out_vmm->vulkanMemoryModelDeviceScope == VK_TRUE);
+            const auto* out_ssc = FindConst<VkPhysicalDeviceSubgroupSizeControlFeatures>(out->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_SIZE_CONTROL_FEATURES);
+            assert(out_ssc == &ssc && out_ssc->subgroupSizeControl == VK_TRUE && out_ssc->computeFullSubgroups == VK_TRUE);
+        }
+        assert(s16.storageBuffer16BitAccess == VK_FALSE);
+        assert(f16i8.shaderInt8 == VK_FALSE && f16i8.shaderFloat16 == VK_FALSE);
+        assert(ssc.subgroupSizeControl == VK_FALSE && ssc.computeFullSubgroups == VK_FALSE);
+    }
+
+    // Case D: Unknown extension pNext structs (including BeamNG's sType=1000203000) placed BEFORE
+    // Vulkan12/Vulkan13 feature structs must pass through cleanly in original order and restore on scope exit.
+    {
+        struct UnknownBarycentricStruct {
+            VkStructureType sType;
+            void* pNext;
+            VkBool32 fragmentShaderBarycentric;
+        };
+        struct ArbitraryUnknownStruct {
+            VkStructureType sType;
+            void* pNext;
+            uint64_t magic;
+        };
+
+        VkPhysicalDeviceVulkan13Features f13{};
+        f13.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
+        f13.pNext = nullptr;
+        f13.synchronization2 = VK_TRUE;
+
+        VkPhysicalDeviceVulkan12Features f12{};
+        f12.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
+        f12.pNext = &f13;
+        f12.timelineSemaphore = VK_TRUE;
+
+        ArbitraryUnknownStruct unk{};
+        unk.sType = static_cast<VkStructureType>(1000999001);
+        unk.pNext = &f12;
+        unk.magic = 0xCAFEBABEDEADBEEFull;
+
+        UnknownBarycentricStruct bary{};
+        bary.sType = static_cast<VkStructureType>(1000203000);
+        bary.pNext = &unk;
+        bary.fragmentShaderBarycentric = VK_TRUE;
+
+        VkLayerDeviceLink link{};
+        VkLayerDeviceCreateInfo ldci{};
+        ldci.sType = VK_STRUCTURE_TYPE_LOADER_DEVICE_CREATE_INFO;
+        ldci.function = VK_LAYER_LINK_INFO;
+        ldci.pNext = &bary;
+        ldci.u.pLayerInfo = &link;
+
+        VkDeviceCreateInfo ci{};
+        ci.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+        ci.pNext = &ldci;
+
+        {
+            const auto patched = bng_fsr4::PatchDeviceCreateInfo(&ci, support);
+            assert(patched.patched);
+            const VkDeviceCreateInfo* out = patched.get();
+            assert(out != nullptr);
+            assert(out->pEnabledFeatures == nullptr);
+            assert(bng_fsr4::HasNoDuplicateFeatureSTypes(out->pNext));
+
+            // Walk chain and verify prepended structs precede the exact untouched suffix:
+            // prepended... -> ldci -> bary(1000203000) -> unk(1000999001) -> f12 -> f13 -> nullptr
+            bool seen_ldci = false;
+            const VkBaseInStructure* prev = nullptr;
+            for (const auto* p = reinterpret_cast<const VkBaseInStructure*>(out->pNext); p; p = p->pNext) {
+                if (p == reinterpret_cast<const VkBaseInStructure*>(&ldci)) {
+                    seen_ldci = true;
+                    assert(p->pNext == reinterpret_cast<const VkBaseInStructure*>(&bary));
+                }
+                prev = p;
+            }
+            assert(seen_ldci);
+            assert(prev == reinterpret_cast<const VkBaseInStructure*>(&f13));
+            assert(bary.pNext == &unk && bary.fragmentShaderBarycentric == VK_TRUE);
+            assert(unk.pNext == &f12 && unk.magic == 0xCAFEBABEDEADBEEFull);
+            assert(f12.pNext == &f13 && f13.pNext == nullptr);
+
+            // Verify required FP8, 1.1, 1.2, and 1.3 features are VK_TRUE during the call.
+            const auto* out_f2 = FindConst<VkPhysicalDeviceFeatures2>(out->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2);
+            assert(out_f2 && out_f2->features.shaderInt16 == VK_TRUE &&
+                   out_f2->features.shaderStorageImageWriteWithoutFormat == VK_TRUE &&
+                   out_f2->features.shaderStorageImageExtendedFormats == VK_TRUE);
+            const auto* out_f11 = FindConst<VkPhysicalDeviceVulkan11Features>(out->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES);
+            assert(out_f11 && out_f11->storageBuffer16BitAccess == VK_TRUE &&
+                   out_f11->variablePointers == VK_TRUE && out_f11->variablePointersStorageBuffer == VK_TRUE);
+            const auto* out_f12 = FindConst<VkPhysicalDeviceVulkan12Features>(out->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES);
+            assert(out_f12 == &f12 && out_f12->timelineSemaphore == VK_TRUE &&
+                   out_f12->shaderInt8 == VK_TRUE && out_f12->shaderFloat16 == VK_TRUE &&
+                   out_f12->vulkanMemoryModel == VK_TRUE && out_f12->vulkanMemoryModelDeviceScope == VK_TRUE);
+            const auto* out_f13 = FindConst<VkPhysicalDeviceVulkan13Features>(out->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES);
+            assert(out_f13 == &f13 && out_f13->synchronization2 == VK_TRUE &&
+                   out_f13->subgroupSizeControl == VK_TRUE && out_f13->computeFullSubgroups == VK_TRUE);
+            const auto* out_coop = FindConst<VkPhysicalDeviceCooperativeMatrixFeaturesKHR>(out->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_FEATURES_KHR);
+            assert(out_coop && out_coop->cooperativeMatrix == VK_TRUE);
+            const auto* out_fp8 = FindConst<VkPhysicalDeviceShaderFloat8FeaturesEXT>(out->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT8_FEATURES_EXT);
+            assert(out_fp8 && out_fp8->shaderFloat8 == VK_TRUE && out_fp8->shaderFloat8CooperativeMatrix == VK_TRUE);
+        }
+
+        // Exiting the RAII guard scope must restore caller structs cleanly.
+        assert(f12.timelineSemaphore == VK_TRUE);
+        assert(f12.shaderInt8 == VK_FALSE);
+        assert(f12.shaderFloat16 == VK_FALSE);
+        assert(f12.vulkanMemoryModel == VK_FALSE);
+        assert(f12.vulkanMemoryModelDeviceScope == VK_FALSE);
+        assert(f13.synchronization2 == VK_TRUE);
+        assert(f13.subgroupSizeControl == VK_FALSE);
+        assert(f13.computeFullSubgroups == VK_FALSE);
+        assert(bary.fragmentShaderBarycentric == VK_TRUE && bary.pNext == &unk);
+        assert(unk.magic == 0xCAFEBABEDEADBEEFull && unk.pNext == &f12);
+    }
+
+    // Case E: Unknown struct before existing standalone 8-bit/coop-matrix/fp8 structs + RAII move safety
+    {
+        struct UnknownNode {
+            VkStructureType sType;
+            void* pNext;
+        };
+
+        VkPhysicalDeviceShaderFloat8FeaturesEXT fp8{};
+        fp8.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT8_FEATURES_EXT;
+        fp8.shaderFloat8 = VK_FALSE;
+        fp8.shaderFloat8CooperativeMatrix = VK_TRUE;
+
+        VkPhysicalDeviceCooperativeMatrixFeaturesKHR coop{};
+        coop.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_FEATURES_KHR;
+        coop.pNext = &fp8;
+        coop.cooperativeMatrix = VK_FALSE;
+
+        VkPhysicalDevice8BitStorageFeatures s8{};
+        s8.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_8BIT_STORAGE_FEATURES;
+        s8.pNext = &coop;
+        s8.storageBuffer8BitAccess = VK_FALSE;
+
+        UnknownNode unk{static_cast<VkStructureType>(1000203000), &s8};
+
+        VkPhysicalDeviceFeatures raw{};
+        raw.shaderInt64 = VK_TRUE;
+
+        VkDeviceCreateInfo ci{};
+        ci.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+        ci.pEnabledFeatures = &raw;
+        ci.pNext = &unk;
+
+        {
+            auto guard1 = bng_fsr4::PatchDeviceCreateInfo(&ci, support);
+            auto guard2 = std::move(guard1);
+            assert(!guard1.patched);
+            assert(guard2.patched);
+            const VkDeviceCreateInfo* out = guard2.get();
+            assert(out != nullptr);
+            assert(out->pEnabledFeatures == &guard2.enabled_features);
+            assert(out->pEnabledFeatures->shaderInt64 == VK_TRUE);
+            assert(out->pEnabledFeatures->shaderInt16 == VK_TRUE);
+            assert(s8.storageBuffer8BitAccess == VK_TRUE);
+            assert(coop.cooperativeMatrix == VK_TRUE);
+            assert(fp8.shaderFloat8 == VK_TRUE);
+            assert(fp8.shaderFloat8CooperativeMatrix == VK_TRUE);
+            assert(FindConst<VkPhysicalDeviceVulkan12Features>(out->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES) == nullptr);
+            assert(bng_fsr4::HasNoDuplicateFeatureSTypes(out->pNext));
+        }
+
+        // Destroyed guard2 must restore modified caller structs while keeping pre-existing VK_TRUE intact.
+        assert(s8.storageBuffer8BitAccess == VK_FALSE);
+        assert(coop.cooperativeMatrix == VK_FALSE);
+        assert(fp8.shaderFloat8 == VK_FALSE);
+        assert(fp8.shaderFloat8CooperativeMatrix == VK_TRUE);
+        assert(raw.shaderInt16 == VK_FALSE);
     }
 }
 

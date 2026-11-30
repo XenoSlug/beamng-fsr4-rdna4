@@ -8,7 +8,7 @@ Every push and pull request to `main` executes [`.github/workflows/ci.yml`](../.
    - Compiles `amd_fidelityfx_upscaler_vk.so` (FP8-only `fsr4up-vk` backend) and `libVkLayer_bng_fsr4.so` with `-std=c++20 -Wall -Wextra -Werror`.
    - Fetches and SHA-256 verifies AMD FidelityFX SDK v2.4.0 `amd_fidelityfx_upscaler_vk.dll` (`4a7e895af6e0b615d40a84d59eb8c2b1054ad91cdd0c739567940270d51bdab7`).
 2. **Unit Tests (`tests/test_device_patch.cpp`, `tests/test_layer_config.cpp`):**
-   - `pNext` chain deep-copy and in-place patching across `VkPhysicalDeviceFeatures2`, `Vulkan11/12/13Features`, raw `pEnabledFeatures` (verifying mutual exclusion), legacy feature structs, and `VkLayerDeviceCreateInfo` link advancement with zero duplicate `sType`s.
+   - RAII `pNext` in-place save/restore and non-conflicting prepending across unknown extension structs (including BeamNG's `sType=1000203000` ahead of `Vulkan12/13Features`), `VkLayerDeviceCreateInfo`, standalone 16-bit/8-bit/float16int8/memory-model/subgroup/variable-pointer structs, raw `pEnabledFeatures` mutual exclusion, and zero duplicate `sType`s.
    - Capability gate checks: full RDNA 4 FP8 capability set passes; dropping any single required extension, feature, subgroup size requirement, or Vulkan 1.3 version rejects cleanly and leaves `VkDeviceCreateInfo` untouched.
    - Runtime config & live status writer (`~/.cache/bng-fsr4/status.json` `fp8` vs `passthrough`, `BNG_FSR4=1` process gating).
 3. **Backend Integration Tests (`tests/test_ffx_integration.cpp`):**

@@ -42,16 +42,6 @@ std::string JoinList(const std::vector<std::string>& items) {
 }
 
 template <typename T>
-uint8_t* AllocClone(const void* src, std::vector<std::unique_ptr<uint8_t[]>>& owned) {
-    auto buf = std::make_unique<uint8_t[]>(sizeof(T));
-    std::memcpy(buf.get(), src, sizeof(T));
-    reinterpret_cast<VkBaseOutStructure*>(buf.get())->pNext = nullptr;
-    uint8_t* raw = buf.get();
-    owned.push_back(std::move(buf));
-    return raw;
-}
-
-template <typename T>
 T* AllocNew(VkStructureType st, std::vector<std::unique_ptr<uint8_t[]>>& owned) {
     auto buf = std::make_unique<uint8_t[]>(sizeof(T));
     std::memset(buf.get(), 0, sizeof(T));
@@ -60,106 +50,6 @@ T* AllocNew(VkStructureType st, std::vector<std::unique_ptr<uint8_t[]>>& owned) 
     ptr->pNext = nullptr;
     owned.push_back(std::move(buf));
     return ptr;
-}
-
-uint8_t* CloneKnownStruct(
-    const VkBaseInStructure* node,
-    std::vector<std::unique_ptr<uint8_t[]>>& owned,
-    VkLayerDeviceLink* next_layer_link) {
-    switch (node->sType) {
-    case VK_STRUCTURE_TYPE_LOADER_DEVICE_CREATE_INFO: {
-        uint8_t* raw = AllocClone<VkLayerDeviceCreateInfo>(node, owned);
-        auto* ld = reinterpret_cast<VkLayerDeviceCreateInfo*>(raw);
-        if (ld->function == VK_LAYER_LINK_INFO && next_layer_link != nullptr) {
-            ld->u.pLayerInfo = next_layer_link;
-        }
-        return raw;
-    }
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2:
-        return AllocClone<VkPhysicalDeviceFeatures2>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES:
-        return AllocClone<VkPhysicalDeviceVulkan11Features>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES:
-        return AllocClone<VkPhysicalDeviceVulkan12Features>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES:
-        return AllocClone<VkPhysicalDeviceVulkan13Features>(node, owned);
-#ifdef VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_4_FEATURES
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_4_FEATURES:
-        return AllocClone<VkPhysicalDeviceVulkan14Features>(node, owned);
-#endif
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_FEATURES_KHR:
-        return AllocClone<VkPhysicalDeviceCooperativeMatrixFeaturesKHR>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT8_FEATURES_EXT:
-        return AllocClone<VkPhysicalDeviceShaderFloat8FeaturesEXT>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COMPUTE_SHADER_DERIVATIVES_FEATURES_KHR:
-        return AllocClone<VkPhysicalDeviceComputeShaderDerivativesFeaturesKHR>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_16BIT_STORAGE_FEATURES:
-        return AllocClone<VkPhysicalDevice16BitStorageFeatures>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VARIABLE_POINTERS_FEATURES:
-        return AllocClone<VkPhysicalDeviceVariablePointersFeatures>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_8BIT_STORAGE_FEATURES:
-        return AllocClone<VkPhysicalDevice8BitStorageFeatures>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT16_INT8_FEATURES:
-        return AllocClone<VkPhysicalDeviceShaderFloat16Int8Features>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_MEMORY_MODEL_FEATURES:
-        return AllocClone<VkPhysicalDeviceVulkanMemoryModelFeatures>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_SIZE_CONTROL_FEATURES:
-        return AllocClone<VkPhysicalDeviceSubgroupSizeControlFeatures>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SYNCHRONIZATION_2_FEATURES:
-        return AllocClone<VkPhysicalDeviceSynchronization2Features>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES:
-        return AllocClone<VkPhysicalDeviceDynamicRenderingFeatures>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_4_FEATURES:
-        return AllocClone<VkPhysicalDeviceMaintenance4Features>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_INTEGER_DOT_PRODUCT_FEATURES:
-        return AllocClone<VkPhysicalDeviceShaderIntegerDotProductFeatures>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SCALAR_BLOCK_LAYOUT_FEATURES:
-        return AllocClone<VkPhysicalDeviceScalarBlockLayoutFeatures>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TIMELINE_SEMAPHORE_FEATURES:
-        return AllocClone<VkPhysicalDeviceTimelineSemaphoreFeatures>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_FEATURES:
-        return AllocClone<VkPhysicalDeviceBufferDeviceAddressFeatures>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_FEATURES:
-        return AllocClone<VkPhysicalDeviceDescriptorIndexingFeatures>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_FEATURES:
-        return AllocClone<VkPhysicalDeviceMultiviewFeatures>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROTECTED_MEMORY_FEATURES:
-        return AllocClone<VkPhysicalDeviceProtectedMemoryFeatures>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SAMPLER_YCBCR_CONVERSION_FEATURES:
-        return AllocClone<VkPhysicalDeviceSamplerYcbcrConversionFeatures>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_DRAW_PARAMETERS_FEATURES:
-        return AllocClone<VkPhysicalDeviceShaderDrawParametersFeatures>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_HOST_QUERY_RESET_FEATURES:
-        return AllocClone<VkPhysicalDeviceHostQueryResetFeatures>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGELESS_FRAMEBUFFER_FEATURES:
-        return AllocClone<VkPhysicalDeviceImagelessFramebufferFeatures>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_UNIFORM_BUFFER_STANDARD_LAYOUT_FEATURES:
-        return AllocClone<VkPhysicalDeviceUniformBufferStandardLayoutFeatures>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SEPARATE_DEPTH_STENCIL_LAYOUTS_FEATURES:
-        return AllocClone<VkPhysicalDeviceSeparateDepthStencilLayoutsFeatures>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRIVATE_DATA_FEATURES:
-        return AllocClone<VkPhysicalDevicePrivateDataFeatures>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_INLINE_UNIFORM_BLOCK_FEATURES:
-        return AllocClone<VkPhysicalDeviceInlineUniformBlockFeatures>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_DEMOTE_TO_HELPER_INVOCATION_FEATURES:
-        return AllocClone<VkPhysicalDeviceShaderDemoteToHelperInvocationFeatures>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_TERMINATE_INVOCATION_FEATURES:
-        return AllocClone<VkPhysicalDeviceShaderTerminateInvocationFeatures>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ZERO_INITIALIZE_WORKGROUP_MEMORY_FEATURES:
-        return AllocClone<VkPhysicalDeviceZeroInitializeWorkgroupMemoryFeatures>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_ROBUSTNESS_FEATURES:
-        return AllocClone<VkPhysicalDeviceImageRobustnessFeatures>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_CREATION_CACHE_CONTROL_FEATURES:
-        return AllocClone<VkPhysicalDevicePipelineCreationCacheControlFeatures>(node, owned);
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_EXT:
-        return AllocClone<VkPhysicalDeviceRobustness2FeaturesEXT>(node, owned);
-    case VK_STRUCTURE_TYPE_DEVICE_GROUP_DEVICE_CREATE_INFO:
-        return AllocClone<VkDeviceGroupDeviceCreateInfo>(node, owned);
-    case VK_STRUCTURE_TYPE_DEVICE_QUEUE_GLOBAL_PRIORITY_CREATE_INFO_KHR:
-        return AllocClone<VkDeviceQueueGlobalPriorityCreateInfoKHR>(node, owned);
-    default:
-        return nullptr;
-    }
 }
 
 VkBaseOutStructure* FindInChain(VkBaseOutStructure* head, VkStructureType st) {
@@ -369,10 +259,63 @@ Fp8SupportInfo CheckFp8Support(
     return info;
 }
 
+PatchedDeviceCreateInfo::PatchedDeviceCreateInfo(PatchedDeviceCreateInfo&& other) noexcept
+    : patched(other.patched),
+      error(std::move(other.error)),
+      ci(other.ci),
+      enabled_features(other.enabled_features),
+      has_enabled_features(other.has_enabled_features),
+      extensions(std::move(other.extensions)),
+      owned_nodes(std::move(other.owned_nodes)),
+      saved_bools(std::move(other.saved_bools)) {
+    if (has_enabled_features) ci.pEnabledFeatures = &enabled_features;
+    ci.ppEnabledExtensionNames = extensions.empty() ? nullptr : extensions.data();
+    other.patched = false;
+    other.has_enabled_features = false;
+    other.saved_bools.clear();
+}
+
+PatchedDeviceCreateInfo& PatchedDeviceCreateInfo::operator=(PatchedDeviceCreateInfo&& other) noexcept {
+    if (this != &other) {
+        Restore();
+        patched = other.patched;
+        error = std::move(other.error);
+        ci = other.ci;
+        enabled_features = other.enabled_features;
+        has_enabled_features = other.has_enabled_features;
+        extensions = std::move(other.extensions);
+        owned_nodes = std::move(other.owned_nodes);
+        saved_bools = std::move(other.saved_bools);
+        if (has_enabled_features) ci.pEnabledFeatures = &enabled_features;
+        ci.ppEnabledExtensionNames = extensions.empty() ? nullptr : extensions.data();
+        other.patched = false;
+        other.has_enabled_features = false;
+        other.saved_bools.clear();
+    }
+    return *this;
+}
+
+PatchedDeviceCreateInfo::~PatchedDeviceCreateInfo() {
+    Restore();
+}
+
+void PatchedDeviceCreateInfo::EnableBool(VkBool32& field) {
+    if (field != VK_TRUE) {
+        saved_bools.push_back({&field, field});
+        field = VK_TRUE;
+    }
+}
+
+void PatchedDeviceCreateInfo::Restore() noexcept {
+    for (auto it = saved_bools.rbegin(); it != saved_bools.rend(); ++it) {
+        if (it->field) *it->field = it->prev;
+    }
+    saved_bools.clear();
+}
+
 PatchedDeviceCreateInfo PatchDeviceCreateInfo(
     const VkDeviceCreateInfo* src,
-    const Fp8SupportInfo& support,
-    VkLayerDeviceLink* next_layer_link) {
+    const Fp8SupportInfo& support) {
     PatchedDeviceCreateInfo out;
     if (!src) {
         out.error = "null VkDeviceCreateInfo";
@@ -401,44 +344,21 @@ PatchedDeviceCreateInfo PatchDeviceCreateInfo(
     out.ci.enabledExtensionCount = static_cast<uint32_t>(out.extensions.size());
     out.ci.ppEnabledExtensionNames = out.extensions.empty() ? nullptr : out.extensions.data();
 
-    // Deep-copy the caller's pNext chain so we never mutate caller memory and
-    // never duplicate any feature sType.
-    VkBaseOutStructure* head = nullptr;
-    VkBaseOutStructure* tail = nullptr;
-    const auto* cursor = reinterpret_cast<const VkBaseInStructure*>(src->pNext);
-    while (cursor) {
-        uint8_t* cloned = CloneKnownStruct(cursor, out.owned_nodes, next_layer_link);
-        if (!cloned) {
-            // Check whether any downstream node is a struct we might need to patch.
-            for (const auto* rem = cursor->pNext; rem; rem = rem->pNext) {
-                if (rem->sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2 ||
-                    rem->sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES ||
-                    rem->sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES ||
-                    rem->sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES ||
-                    rem->sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_FEATURES_KHR ||
-                    rem->sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT8_FEATURES_EXT ||
-                    rem->sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COMPUTE_SHADER_DERIVATIVES_FEATURES_KHR) {
-                    out.error = "unsupported unknown pNext struct before patchable feature struct (sType=" +
-                                std::to_string(static_cast<int>(cursor->sType)) + ")";
-                    out.owned_nodes.clear();
-                    return out;
-                }
-            }
-            // Safe to preserve the unknown suffix read-only at the tail, and
-            // prepend new structs before head so we never touch unknown->pNext.
-            break;
-        }
-        AppendNode(head, tail, reinterpret_cast<VkBaseOutStructure*>(cloned));
-        cursor = cursor->pNext;
-    }
+    // Leave the caller's existing pNext chain (including unknown extension structs
+    // and VkLayerDeviceCreateInfo loader nodes) completely untouched in structure
+    // and order. Patch existing feature structs in-place (saving original VkBool32
+    // values in `out.saved_bools`) and prepend any missing non-conflicting structs.
+    auto* orig_head = reinterpret_cast<VkBaseOutStructure*>(const_cast<void*>(src->pNext));
+    VkBaseOutStructure* prepend_head = nullptr;
+    VkBaseOutStructure* prepend_tail = nullptr;
 
-    auto insert_new = [&](VkBaseOutStructure* node) {
-        AppendNode(head, tail, node);
+    auto prepend_new = [&](VkBaseOutStructure* node) {
+        AppendNode(prepend_head, prepend_tail, node);
     };
 
     // 1. Core features: VkPhysicalDeviceFeatures2 vs pEnabledFeatures (mutually exclusive in Vulkan).
     if (auto* f2 = reinterpret_cast<VkPhysicalDeviceFeatures2*>(
-            FindInChain(head, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2))) {
+            FindInChain(orig_head, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2))) {
         if (src->pEnabledFeatures) {
             // Merge any caller flags if an app erroneously provided both, then clear pEnabledFeatures.
             const auto& ef = *src->pEnabledFeatures;
@@ -446,12 +366,12 @@ PatchedDeviceCreateInfo PatchDeviceCreateInfo(
             auto* dst_fields = reinterpret_cast<VkBool32*>(&f2->features);
             constexpr size_t count = sizeof(VkPhysicalDeviceFeatures) / sizeof(VkBool32);
             for (size_t i = 0; i < count; ++i) {
-                if (src_fields[i]) dst_fields[i] = VK_TRUE;
+                if (src_fields[i]) out.EnableBool(dst_fields[i]);
             }
         }
-        f2->features.shaderInt16 = VK_TRUE;
-        f2->features.shaderStorageImageWriteWithoutFormat = VK_TRUE;
-        f2->features.shaderStorageImageExtendedFormats = VK_TRUE;
+        out.EnableBool(f2->features.shaderInt16);
+        out.EnableBool(f2->features.shaderStorageImageWriteWithoutFormat);
+        out.EnableBool(f2->features.shaderStorageImageExtendedFormats);
         out.ci.pEnabledFeatures = nullptr;
     } else if (src->pEnabledFeatures) {
         out.enabled_features = *src->pEnabledFeatures;
@@ -466,17 +386,17 @@ PatchedDeviceCreateInfo PatchDeviceCreateInfo(
         f2_new->features.shaderInt16 = VK_TRUE;
         f2_new->features.shaderStorageImageWriteWithoutFormat = VK_TRUE;
         f2_new->features.shaderStorageImageExtendedFormats = VK_TRUE;
-        insert_new(reinterpret_cast<VkBaseOutStructure*>(f2_new));
+        prepend_new(reinterpret_cast<VkBaseOutStructure*>(f2_new));
         out.ci.pEnabledFeatures = nullptr;
     }
 
     // 2. Vulkan 1.1 features (storageBuffer16BitAccess, variablePointers, variablePointersStorageBuffer).
     if (auto* f11 = reinterpret_cast<VkPhysicalDeviceVulkan11Features*>(
-            FindInChain(head, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES))) {
-        f11->storageBuffer16BitAccess = VK_TRUE;
-        f11->variablePointers = VK_TRUE;
-        f11->variablePointersStorageBuffer = VK_TRUE;
-    } else if (AnyInChain(head, {
+            FindInChain(orig_head, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES))) {
+        out.EnableBool(f11->storageBuffer16BitAccess);
+        out.EnableBool(f11->variablePointers);
+        out.EnableBool(f11->variablePointersStorageBuffer);
+    } else if (AnyInChain(orig_head, {
                    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_16BIT_STORAGE_FEATURES,
                    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VARIABLE_POINTERS_FEATURES,
                    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_FEATURES,
@@ -485,24 +405,24 @@ PatchedDeviceCreateInfo PatchDeviceCreateInfo(
                    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_DRAW_PARAMETERS_FEATURES,
                })) {
         if (auto* s16 = reinterpret_cast<VkPhysicalDevice16BitStorageFeatures*>(
-                FindInChain(head, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_16BIT_STORAGE_FEATURES))) {
-            s16->storageBuffer16BitAccess = VK_TRUE;
+                FindInChain(orig_head, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_16BIT_STORAGE_FEATURES))) {
+            out.EnableBool(s16->storageBuffer16BitAccess);
         } else {
             auto* s16_new = AllocNew<VkPhysicalDevice16BitStorageFeatures>(
                 VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_16BIT_STORAGE_FEATURES, out.owned_nodes);
             s16_new->storageBuffer16BitAccess = VK_TRUE;
-            insert_new(reinterpret_cast<VkBaseOutStructure*>(s16_new));
+            prepend_new(reinterpret_cast<VkBaseOutStructure*>(s16_new));
         }
         if (auto* vp = reinterpret_cast<VkPhysicalDeviceVariablePointersFeatures*>(
-                FindInChain(head, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VARIABLE_POINTERS_FEATURES))) {
-            vp->variablePointers = VK_TRUE;
-            vp->variablePointersStorageBuffer = VK_TRUE;
+                FindInChain(orig_head, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VARIABLE_POINTERS_FEATURES))) {
+            out.EnableBool(vp->variablePointers);
+            out.EnableBool(vp->variablePointersStorageBuffer);
         } else {
             auto* vp_new = AllocNew<VkPhysicalDeviceVariablePointersFeatures>(
                 VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VARIABLE_POINTERS_FEATURES, out.owned_nodes);
             vp_new->variablePointers = VK_TRUE;
             vp_new->variablePointersStorageBuffer = VK_TRUE;
-            insert_new(reinterpret_cast<VkBaseOutStructure*>(vp_new));
+            prepend_new(reinterpret_cast<VkBaseOutStructure*>(vp_new));
         }
     } else {
         auto* f11_new = AllocNew<VkPhysicalDeviceVulkan11Features>(
@@ -510,17 +430,17 @@ PatchedDeviceCreateInfo PatchDeviceCreateInfo(
         f11_new->storageBuffer16BitAccess = VK_TRUE;
         f11_new->variablePointers = VK_TRUE;
         f11_new->variablePointersStorageBuffer = VK_TRUE;
-        insert_new(reinterpret_cast<VkBaseOutStructure*>(f11_new));
+        prepend_new(reinterpret_cast<VkBaseOutStructure*>(f11_new));
     }
 
     // 3. Vulkan 1.2 features (shaderInt8, shaderFloat16, vulkanMemoryModel, vulkanMemoryModelDeviceScope).
     if (auto* f12 = reinterpret_cast<VkPhysicalDeviceVulkan12Features*>(
-            FindInChain(head, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES))) {
-        f12->shaderInt8 = VK_TRUE;
-        f12->shaderFloat16 = VK_TRUE;
-        f12->vulkanMemoryModel = VK_TRUE;
-        f12->vulkanMemoryModelDeviceScope = VK_TRUE;
-    } else if (AnyInChain(head, {
+            FindInChain(orig_head, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES))) {
+        out.EnableBool(f12->shaderInt8);
+        out.EnableBool(f12->shaderFloat16);
+        out.EnableBool(f12->vulkanMemoryModel);
+        out.EnableBool(f12->vulkanMemoryModelDeviceScope);
+    } else if (AnyInChain(orig_head, {
                    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_8BIT_STORAGE_FEATURES,
                    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT16_INT8_FEATURES,
                    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_MEMORY_MODEL_FEATURES,
@@ -533,27 +453,31 @@ PatchedDeviceCreateInfo PatchDeviceCreateInfo(
                    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_UNIFORM_BUFFER_STANDARD_LAYOUT_FEATURES,
                    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SEPARATE_DEPTH_STENCIL_LAYOUTS_FEATURES,
                })) {
+        if (auto* s8 = reinterpret_cast<VkPhysicalDevice8BitStorageFeatures*>(
+                FindInChain(orig_head, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_8BIT_STORAGE_FEATURES))) {
+            out.EnableBool(s8->storageBuffer8BitAccess);
+        }
         if (auto* f16i8 = reinterpret_cast<VkPhysicalDeviceShaderFloat16Int8Features*>(
-                FindInChain(head, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT16_INT8_FEATURES))) {
-            f16i8->shaderInt8 = VK_TRUE;
-            f16i8->shaderFloat16 = VK_TRUE;
+                FindInChain(orig_head, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT16_INT8_FEATURES))) {
+            out.EnableBool(f16i8->shaderInt8);
+            out.EnableBool(f16i8->shaderFloat16);
         } else {
             auto* f16i8_new = AllocNew<VkPhysicalDeviceShaderFloat16Int8Features>(
                 VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT16_INT8_FEATURES, out.owned_nodes);
             f16i8_new->shaderInt8 = VK_TRUE;
             f16i8_new->shaderFloat16 = VK_TRUE;
-            insert_new(reinterpret_cast<VkBaseOutStructure*>(f16i8_new));
+            prepend_new(reinterpret_cast<VkBaseOutStructure*>(f16i8_new));
         }
         if (auto* vmm = reinterpret_cast<VkPhysicalDeviceVulkanMemoryModelFeatures*>(
-                FindInChain(head, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_MEMORY_MODEL_FEATURES))) {
-            vmm->vulkanMemoryModel = VK_TRUE;
-            vmm->vulkanMemoryModelDeviceScope = VK_TRUE;
+                FindInChain(orig_head, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_MEMORY_MODEL_FEATURES))) {
+            out.EnableBool(vmm->vulkanMemoryModel);
+            out.EnableBool(vmm->vulkanMemoryModelDeviceScope);
         } else {
             auto* vmm_new = AllocNew<VkPhysicalDeviceVulkanMemoryModelFeatures>(
                 VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_MEMORY_MODEL_FEATURES, out.owned_nodes);
             vmm_new->vulkanMemoryModel = VK_TRUE;
             vmm_new->vulkanMemoryModelDeviceScope = VK_TRUE;
-            insert_new(reinterpret_cast<VkBaseOutStructure*>(vmm_new));
+            prepend_new(reinterpret_cast<VkBaseOutStructure*>(vmm_new));
         }
     } else {
         auto* f12_new = AllocNew<VkPhysicalDeviceVulkan12Features>(
@@ -562,15 +486,15 @@ PatchedDeviceCreateInfo PatchDeviceCreateInfo(
         f12_new->shaderFloat16 = VK_TRUE;
         f12_new->vulkanMemoryModel = VK_TRUE;
         f12_new->vulkanMemoryModelDeviceScope = VK_TRUE;
-        insert_new(reinterpret_cast<VkBaseOutStructure*>(f12_new));
+        prepend_new(reinterpret_cast<VkBaseOutStructure*>(f12_new));
     }
 
     // 4. Vulkan 1.3 features (subgroupSizeControl, computeFullSubgroups).
     if (auto* f13 = reinterpret_cast<VkPhysicalDeviceVulkan13Features*>(
-            FindInChain(head, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES))) {
-        f13->subgroupSizeControl = VK_TRUE;
-        f13->computeFullSubgroups = VK_TRUE;
-    } else if (AnyInChain(head, {
+            FindInChain(orig_head, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES))) {
+        out.EnableBool(f13->subgroupSizeControl);
+        out.EnableBool(f13->computeFullSubgroups);
+    } else if (AnyInChain(orig_head, {
                    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_SIZE_CONTROL_FEATURES,
                    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SYNCHRONIZATION_2_FEATURES,
                    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES,
@@ -583,74 +507,79 @@ PatchedDeviceCreateInfo PatchDeviceCreateInfo(
                    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ZERO_INITIALIZE_WORKGROUP_MEMORY_FEATURES,
                    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_ROBUSTNESS_FEATURES,
                    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_CREATION_CACHE_CONTROL_FEATURES,
+                   VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TEXTURE_COMPRESSION_ASTC_HDR_FEATURES,
                })) {
         if (auto* ssc = reinterpret_cast<VkPhysicalDeviceSubgroupSizeControlFeatures*>(
-                FindInChain(head, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_SIZE_CONTROL_FEATURES))) {
-            ssc->subgroupSizeControl = VK_TRUE;
-            ssc->computeFullSubgroups = VK_TRUE;
+                FindInChain(orig_head, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_SIZE_CONTROL_FEATURES))) {
+            out.EnableBool(ssc->subgroupSizeControl);
+            out.EnableBool(ssc->computeFullSubgroups);
         } else {
             auto* ssc_new = AllocNew<VkPhysicalDeviceSubgroupSizeControlFeatures>(
                 VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_SIZE_CONTROL_FEATURES, out.owned_nodes);
             ssc_new->subgroupSizeControl = VK_TRUE;
             ssc_new->computeFullSubgroups = VK_TRUE;
-            insert_new(reinterpret_cast<VkBaseOutStructure*>(ssc_new));
+            prepend_new(reinterpret_cast<VkBaseOutStructure*>(ssc_new));
         }
     } else {
         auto* f13_new = AllocNew<VkPhysicalDeviceVulkan13Features>(
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES, out.owned_nodes);
         f13_new->subgroupSizeControl = VK_TRUE;
         f13_new->computeFullSubgroups = VK_TRUE;
-        insert_new(reinterpret_cast<VkBaseOutStructure*>(f13_new));
+        prepend_new(reinterpret_cast<VkBaseOutStructure*>(f13_new));
     }
 
     // 5. Cooperative Matrix KHR.
     if (auto* fcoop = reinterpret_cast<VkPhysicalDeviceCooperativeMatrixFeaturesKHR*>(
-            FindInChain(head, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_FEATURES_KHR))) {
-        fcoop->cooperativeMatrix = VK_TRUE;
+            FindInChain(orig_head, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_FEATURES_KHR))) {
+        out.EnableBool(fcoop->cooperativeMatrix);
     } else {
         auto* fcoop_new = AllocNew<VkPhysicalDeviceCooperativeMatrixFeaturesKHR>(
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_FEATURES_KHR, out.owned_nodes);
         fcoop_new->cooperativeMatrix = VK_TRUE;
-        insert_new(reinterpret_cast<VkBaseOutStructure*>(fcoop_new));
+        prepend_new(reinterpret_cast<VkBaseOutStructure*>(fcoop_new));
     }
 
     // 6. Shader Float8 EXT.
     if (auto* ffp8 = reinterpret_cast<VkPhysicalDeviceShaderFloat8FeaturesEXT*>(
-            FindInChain(head, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT8_FEATURES_EXT))) {
-        ffp8->shaderFloat8 = VK_TRUE;
-        ffp8->shaderFloat8CooperativeMatrix = VK_TRUE;
+            FindInChain(orig_head, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT8_FEATURES_EXT))) {
+        out.EnableBool(ffp8->shaderFloat8);
+        out.EnableBool(ffp8->shaderFloat8CooperativeMatrix);
     } else {
         auto* ffp8_new = AllocNew<VkPhysicalDeviceShaderFloat8FeaturesEXT>(
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT8_FEATURES_EXT, out.owned_nodes);
         ffp8_new->shaderFloat8 = VK_TRUE;
         ffp8_new->shaderFloat8CooperativeMatrix = VK_TRUE;
-        insert_new(reinterpret_cast<VkBaseOutStructure*>(ffp8_new));
+        prepend_new(reinterpret_cast<VkBaseOutStructure*>(ffp8_new));
     }
 
     // 7. Compute Shader Derivatives KHR (for SPD auto-exposure) when supported.
     if (support.enable_compute_derivatives) {
         if (auto* fderiv = reinterpret_cast<VkPhysicalDeviceComputeShaderDerivativesFeaturesKHR*>(
-                FindInChain(head, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COMPUTE_SHADER_DERIVATIVES_FEATURES_KHR))) {
-            fderiv->computeDerivativeGroupLinear = VK_TRUE;
+                FindInChain(orig_head, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COMPUTE_SHADER_DERIVATIVES_FEATURES_KHR))) {
+            out.EnableBool(fderiv->computeDerivativeGroupLinear);
         } else {
             auto* fderiv_new = AllocNew<VkPhysicalDeviceComputeShaderDerivativesFeaturesKHR>(
                 VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COMPUTE_SHADER_DERIVATIVES_FEATURES_KHR, out.owned_nodes);
             fderiv_new->computeDerivativeGroupLinear = VK_TRUE;
-            insert_new(reinterpret_cast<VkBaseOutStructure*>(fderiv_new));
+            prepend_new(reinterpret_cast<VkBaseOutStructure*>(fderiv_new));
         }
     }
 
-    // If an unknown suffix exists after all cloned nodes, attach it at tail without modifying it.
-    if (cursor && tail) {
-        tail->pNext = const_cast<VkBaseOutStructure*>(reinterpret_cast<const VkBaseOutStructure*>(cursor));
-    } else if (cursor && !head) {
-        head = const_cast<VkBaseOutStructure*>(reinterpret_cast<const VkBaseOutStructure*>(cursor));
+    if (prepend_tail) {
+        prepend_tail->pNext = orig_head;
+        out.ci.pNext = prepend_head;
+    } else {
+        out.ci.pNext = src->pNext;
     }
 
-    out.ci.pNext = head;
+    auto* out_head = reinterpret_cast<VkBaseOutStructure*>(const_cast<void*>(out.ci.pNext));
     out.patched = HasNoDuplicateFeatureSTypes(out.ci.pNext) &&
-                  !(out.ci.pEnabledFeatures && FindInChain(head, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2));
+                  !(out.ci.pEnabledFeatures &&
+                    FindInChain(out_head, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2));
     if (!out.patched) {
+        out.Restore();
+        out.owned_nodes.clear();
+        out.ci.pNext = src->pNext;
         out.error = "internal pNext validation failed";
     }
     return out;

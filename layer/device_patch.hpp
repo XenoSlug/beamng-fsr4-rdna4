@@ -39,9 +39,19 @@ Fp8SupportInfo CheckFp8Support(
     PFN_vkGetPhysicalDeviceFeatures2 get_features2,
     PFN_vkGetPhysicalDeviceProperties2 get_props2);
 
-/// Owns a deep-copied VkDeviceCreateInfo, extension name array, optional
-/// VkPhysicalDeviceFeatures copy, and deep-copied pNext nodes.
+/// RAII guard for a patched VkDeviceCreateInfo.
+///
+/// Leaves all existing caller structs (including unknown extension structs and
+/// VkLayerDeviceCreateInfo loader nodes) completely untouched in their original
+/// chain order, patches existing feature structs in-place while recording any
+/// flipped VkBool32 fields, prepends newly allocated missing feature structs
+/// onto ci.pNext, and restores every modified caller field in ~PatchedDeviceCreateInfo().
 struct PatchedDeviceCreateInfo {
+    struct SavedBool {
+        VkBool32* field = nullptr;
+        VkBool32 prev = VK_FALSE;
+    };
+
     bool patched = false;
     std::string error;
 
@@ -50,17 +60,28 @@ struct PatchedDeviceCreateInfo {
     bool has_enabled_features = false;
     std::vector<const char*> extensions;
     std::vector<std::unique_ptr<uint8_t[]>> owned_nodes;
+    std::vector<SavedBool> saved_bools;
+
+    PatchedDeviceCreateInfo() = default;
+    PatchedDeviceCreateInfo(const PatchedDeviceCreateInfo&) = delete;
+    PatchedDeviceCreateInfo& operator=(const PatchedDeviceCreateInfo&) = delete;
+    PatchedDeviceCreateInfo(PatchedDeviceCreateInfo&& other) noexcept;
+    PatchedDeviceCreateInfo& operator=(PatchedDeviceCreateInfo&& other) noexcept;
+    ~PatchedDeviceCreateInfo();
+
+    void EnableBool(VkBool32& field);
+    void Restore() noexcept;
 
     [[nodiscard]] const VkDeviceCreateInfo* get() const noexcept { return patched ? &ci : nullptr; }
 };
 
-/// Deep-copies `src` and patches extensions + pNext feature structs in-place
-/// (appending missing non-conflicting structs without ever duplicating sType).
+/// Patches a local VkDeviceCreateInfo copy for FP8 execution using RAII
+/// save/restore on existing caller feature structs and prepending any missing
+/// non-conflicting feature structs ahead of `src->pNext`.
 /// If `!support.supported`, returns `patched == false` leaving `src` untouched.
 PatchedDeviceCreateInfo PatchDeviceCreateInfo(
     const VkDeviceCreateInfo* src,
-    const Fp8SupportInfo& support,
-    VkLayerDeviceLink* next_layer_link = nullptr);
+    const Fp8SupportInfo& support);
 
 /// Utility for tests and assertions: returns true iff every sType in `pNext`
 /// appears at most once (excluding loader link nodes which can appear per-function).

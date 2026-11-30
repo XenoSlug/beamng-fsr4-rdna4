@@ -1336,34 +1336,44 @@ VKAPI_ATTR VkResult VKAPI_CALL L_CreateDevice(
                 chain->u.pLayerInfo = saved_link->pNext;
                 r = create(pd, ci, a, out);
             } else {
-                const bng_fsr4::PatchedDeviceCreateInfo patched =
-                    bng_fsr4::PatchDeviceCreateInfo(ci, support, saved_link->pNext);
-                if (!patched.patched) {
-                    g_f4.status_reason = patched.error;
+                bool patch_ok = false;
+                std::string patch_err;
+                {
+                    bng_fsr4::PatchedDeviceCreateInfo patched =
+                        bng_fsr4::PatchDeviceCreateInfo(ci, support);
+                    if (!patched.patched) {
+                        patch_err = patched.error;
+                    } else {
+                        patch_ok = true;
+                        chain->u.pLayerInfo = saved_link->pNext;
+                        r = create(pd, patched.get(), a, out);
+                    }
+                    // ~PatchedDeviceCreateInfo() restores all modified caller VkBool32
+                    // fields immediately after nextCreateDevice() returns.
+                }
+                if (!patch_ok) {
+                    g_f4.status_reason = patch_err;
                     Ev("FSR4: VkDeviceCreateInfo patch skipped (%s) -> passthrough to native FSR 3",
-                       patched.error.c_str());
+                       patch_err.c_str());
                     chain->u.pLayerInfo = saved_link->pNext;
                     r = create(pd, ci, a, out);
+                } else if (r != VK_SUCCESS) {
+                    Ev("FSR4: vkCreateDevice with FP8 extensions/features failed (%d); "
+                       "retrying unmodified -> passthrough to native FSR 3",
+                       static_cast<int>(r));
+                    g_f4.status_reason = "vkCreateDevice with FP8 features failed";
+                    chain->u.pLayerInfo = saved_link->pNext;
+                    r = create(pd, ci, a, out);
+                } else if (!g_ffx.VerifyFp8Provider(g_instance, gipa, pd, *out, gdpa, err)) {
+                    g_f4.status_reason = err;
+                    Ev("FSR4: FP8 provider verification failed (%s) -> passthrough to native FSR 3",
+                       err.c_str());
                 } else {
-                    r = create(pd, patched.get(), a, out);
-                    if (r != VK_SUCCESS) {
-                        Ev("FSR4: vkCreateDevice with FP8 extensions/features failed (%d); "
-                           "retrying unmodified -> passthrough to native FSR 3",
-                           static_cast<int>(r));
-                        g_f4.status_reason = "vkCreateDevice with FP8 features failed";
-                        chain->u.pLayerInfo = saved_link->pNext;
-                        r = create(pd, ci, a, out);
-                    } else if (!g_ffx.VerifyFp8Provider(g_instance, gipa, pd, *out, gdpa, err)) {
-                        g_f4.status_reason = err;
-                        Ev("FSR4: FP8 provider verification failed (%s) -> passthrough to native FSR 3",
-                           err.c_str());
-                    } else {
-                        fp8_ready = true;
-                        enable_auto_exp = support.enable_compute_derivatives;
-                        g_f4.status_reason = "FP8 active";
-                        Ev("FSR4: status -> FP8 active (FSR 4.1.2 FP8 via %s)",
-                           g_cfg.backend_so_path.c_str());
-                    }
+                    fp8_ready = true;
+                    enable_auto_exp = support.enable_compute_derivatives;
+                    g_f4.status_reason = "FP8 active";
+                    Ev("FSR4: status -> FP8 active (FSR 4.1.2 FP8 via %s)",
+                       g_cfg.backend_so_path.c_str());
                 }
             }
         }

@@ -23,7 +23,7 @@ Every push and pull request to `main` executes [`.github/workflows/ci.yml`](../.
 
 ## Hardware Status
 
-Confirmed end-to-end on live RDNA 4 hardware (commit `cc6eb85`):
+Fully verified end-to-end on live RDNA 4 hardware (commits `cc6eb85` and `3b15e51`):
 
 - **GPU / Driver:** AMD Radeon RX 9060 XT (`RADV GFX1200`), Mesa `26.3.1-arch1.3`
 - **Game / Resolution:** BeamNG.drive Alpha v0.40.6 (Vulkan), `1715x965 -> 2560x1440`
@@ -32,9 +32,9 @@ Confirmed end-to-end on live RDNA 4 hardware (commit `cc6eb85`):
   - `9,467+` frames replaced with `hard: 0`
   - `124,772` FSR 3 dispatches skipped cleanly
   - Game RCAS sharpness slider tracked dynamically
+  - Anti-Aliasing / Upscaling dropdown cleanly displays literal **FSR 4.1.2 FP8 (Linux)** (no raw `ui.*` key leak)
+  - Visual A/B comparison on West Coast USA (`BNG_FSR4=1` vs `BNG_FSR4=0`) confirmed cleaner fine-geometry/fence stability and power-line clarity over native FSR 3
   - Ran alongside active MangoHud with zero layer/overlay conflicts
-
-*(Note: After fixing `menuLabel.lua` to emit a literal `'FSR 4.1.2 FP8 (Linux)'` label without a `ui.` prefix, live in-game verification of the updated menu label text awaits testing of the next build.)*
 
 ## Live RDNA 4 Verification Checklist
 

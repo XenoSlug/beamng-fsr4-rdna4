@@ -14,7 +14,7 @@ If any of those extensions or features are missing, the layer will automatically
 
 ## 2. Quick Install (Prebuilt Release)
 
-Once a tagged GitHub Release is published, install the portable `ubuntu-24.04` release build in one command:
+Install the portable `ubuntu-24.04` prebuilt release in one command:
 
 ```sh
 curl -fsSL https://github.com/XenoSlug/beamng-fsr4-rdna4/releases/latest/download/beamng-fsr4-rdna4.tar.gz | tar xz && ./beamng-fsr4-rdna4-*/install.sh

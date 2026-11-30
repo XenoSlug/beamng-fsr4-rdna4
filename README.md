@@ -12,7 +12,7 @@ Native Linux **AMD FSR 4.1.2 (RDNA 4 FP8-only)** Vulkan layer for **BeamNG.drive
 > If launched on an unsupported GPU or driver (or if FP8 initialization fails), this layer leaves `VkDeviceCreateInfo` untouched, logs the exact missing extension/feature, and falls back directly to BeamNG's built-in **FSR 3 (custom)**.
 
 > [!NOTE]
-> **Verification Status:** Verified live on **AMD Radeon RX 9060 XT (`RADV GFX1200`)** with **Mesa `26.3.1-arch1.3`** and **BeamNG.drive Alpha v0.40.6** (`1715x965 -> 2560x1440`): `FP8 capability check: PASS`, `status -> FP8 active`, `9,467+` frames replaced (`hard: 0`), `124,772` FSR 3 dispatches skipped, RCAS slider tracked, and active MangoHud ran alongside the layer with zero conflicts. CI tests all builds, C++20 unit/integration checks, menu-mod ZIP packaging, and tarball install on every push.
+> **Verification Status:** Verified live end-to-end on **AMD Radeon RX 9060 XT (`RADV GFX1200`)** with **Mesa `26.3.1-arch1.3`** and **BeamNG.drive Alpha v0.40.6** (`1715x965 -> 2560x1440`): `FP8 capability check: PASS`, `status -> FP8 active`, `9,467+` frames replaced with `hard: 0`, `124,772` FSR 3 dispatches skipped, RCAS slider tracked, literal **FSR 4.1.2 FP8 (Linux)** menu label verified in-game, visual A/B testing on West Coast USA (`BNG_FSR4=1` vs `BNG_FSR4=0`) confirmed cleaner fine-geometry/fence stability and power-line clarity over stock FSR 3, and active MangoHud worked alongside the layer with zero conflicts. CI validates all builds, C++20 unit/integration checks, menu-mod ZIP packaging, and tarball install on every push.
 
 ## Requirements
 
@@ -30,7 +30,7 @@ vulkaninfo | grep -E "driverInfo|VK_KHR_cooperative_matrix|VK_EXT_shader_float8|
 
 ## Quick Install (Prebuilt Release)
 
-Once a tagged GitHub Release is published, install the portable Linux release tarball (built on `ubuntu-24.04` for wide glibc compatibility) in one command:
+Install the portable prebuilt Linux release tarball (built on `ubuntu-24.04` for wide glibc compatibility) in one command:
 
 ```sh
 curl -fsSL https://github.com/XenoSlug/beamng-fsr4-rdna4/releases/latest/download/beamng-fsr4-rdna4.tar.gz | tar xz && ./beamng-fsr4-rdna4-*/install.sh

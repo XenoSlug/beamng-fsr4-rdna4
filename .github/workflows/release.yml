@@ -63,10 +63,31 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           tag="${GITHUB_REF#refs/tags/}"
+          python3 - "$tag" > /tmp/release-notes.md <<'PY'
+          import sys, textwrap
+          tag = sys.argv[1]
+          print(textwrap.dedent(f"""\
+          ## BeamNG FSR 4.1.2 FP8 for Linux ({tag})
+
+          - **Scope:** Strictly **RDNA 4 native FP8 only** (`VK_KHR_cooperative_matrix`, `VK_EXT_shader_float8`). No INT8/Lite shaders or `BNG_FSR4_VARIANT`; unsupported GPUs/drivers fall back cleanly to native **FSR 3 (custom)**.
+          - **Verified Hardware:** Live-tested end-to-end on **AMD Radeon RX 9060 XT (`RADV GFX1200`)**, **Mesa `26.3.1-arch1.3`**, **BeamNG.drive Alpha v0.40.6** (`1715x965 -> 2560x1440`): `FP8 capability check: PASS`, `status -> FP8 active`, `hard: 0`, RCAS slider tracking, literal `FSR 4.1.2 FP8 (Linux)` UI label, West Coast USA visual clarity gain over native FSR 3, and active MangoHud compatibility.
+
+          ### Quick Install
+          ```sh
+          curl -fsSL https://github.com/XenoSlug/beamng-fsr4-rdna4/releases/latest/download/beamng-fsr4-rdna4.tar.gz | tar xz && ./beamng-fsr4-rdna4-*/install.sh
+          ```
+          Then set Steam Launch Options to `BNG_FSR4=1 %command%` and select **FSR 3 (custom)** in-game (displays as **FSR 4.1.2 FP8 (Linux)** when active).
+
+          ### Uninstall
+          ```sh
+          ~/.local/share/bng-fsr4/uninstall.sh
+          ```"""))
+          PY
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" --clobber dist/beamng-fsr4-rdna4.tar.gz dist/SHA256SUMS
+            gh release edit "$tag" --title "beamng-fsr4-rdna4 ${tag}" --notes-file /tmp/release-notes.md
           else
             gh release create "$tag" dist/beamng-fsr4-rdna4.tar.gz dist/SHA256SUMS \
               --title "beamng-fsr4-rdna4 ${tag}" \
-              --generate-notes
+              --notes-file /tmp/release-notes.md
           fi

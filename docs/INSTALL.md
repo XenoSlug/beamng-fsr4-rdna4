@@ -15,7 +15,7 @@ If any of those extensions or features are missing, the layer will automatically
 ## 2. Build Prerequisites
 
 - **Arch Linux:** `sudo pacman -S cmake ninja gcc python vulkan-headers curl`
-- **Ubuntu / Debian:** `sudo apt install cmake ninja-build g++ python3 libvulkan-dev vulkan-headers curl binutils`
+- **Ubuntu / Debian:** `sudo apt install cmake ninja-build g++ python3 libvulkan-dev curl binutils`
 - **Fedora:** `sudo dnf install cmake ninja-build gcc-c++ python3 vulkan-headers curl`
 
 > Note: `./build.sh` checks whether your system `<vulkan/vulkan_core.h>` defines `VK_EXT_SHADER_FLOAT8_EXTENSION_NAME`. On older distros (e.g. Ubuntu 24.04) where system headers predate FP8, `./build.sh` automatically fetches and SHA-256 verifies Khronos `Vulkan-Headers` (`vulkan-sdk-1.4.363.0`) into `build/deps/`.

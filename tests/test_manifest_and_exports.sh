@@ -56,10 +56,10 @@ for path in sys.argv[1:]:
     for forbidden in (b"FSR4-i8", b"FSR4L-i8", b"BNG_FSR4_VARIANT", b"FSR4UP_INT8"):
         assert forbidden not in blob, f"forbidden INT8 artifact {forbidden!r} found in {path}"
 
-trans = json.load(open("game-mod/bng_fsr4_rdna4/locales/translations/en-US/bngFsr4Rdna4.translation.json"))
-assert trans["ui.options.graphics.antialiasMode.bngFsr4Rdna4"] == "FSR 4.1.2 FP8 (Linux)"
 lua_src = open("game-mod/bng_fsr4_rdna4/lua/ge/extensions/bngFsr4Rdna4/menuLabel.lua").read()
 assert "status.status ~= 'fp8'" in lua_src
+assert "ui.options.graphics.antialiasMode.bngFsr4Rdna4" not in lua_src
+assert "'FSR 4.1.2 FP8 (Linux)'" in lua_src
 assert "bngFsr4Rdna4" in lua_src
 print("FP8-only / Lua mod invariants validation: PASS")
 PY

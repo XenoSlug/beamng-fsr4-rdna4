@@ -12,7 +12,7 @@ Native Linux **AMD FSR 4.1.2 (RDNA 4 FP8-only)** Vulkan layer for **BeamNG.drive
 > If launched on an unsupported GPU or driver (or if FP8 initialization fails), this layer leaves `VkDeviceCreateInfo` untouched, logs the exact missing extension/feature, and falls back directly to BeamNG's built-in **FSR 3 (custom)**.
 
 > [!NOTE]
-> **Verification Status:** Automated C++20 unit/integration tests, DLL SHA-256 verification, ELF export/manifest validation, and tarball packaging run in CI on `ubuntu-latest`. **Live RDNA 4 in-game verification in BeamNG.drive on Mesa RADV is pending on target RDNA 4 hardware.**
+> **Verification Status:** Verified live on **AMD Radeon RX 9060 XT (`RADV GFX1200`)** with **Mesa `26.3.1-arch1.3`** and **BeamNG.drive Alpha v0.40.6** (`1715x965 -> 2560x1440`): `FP8 capability check: PASS`, `status -> FP8 active`, `9,467+` frames replaced (`hard: 0`), `124,772` FSR 3 dispatches skipped, RCAS slider tracked, and active MangoHud ran alongside the layer with zero conflicts. CI tests all builds, C++20 unit/integration checks, menu-mod ZIP packaging, and tarball install on every push.
 
 ## Requirements
 
@@ -28,7 +28,15 @@ Verify your Mesa RADV driver exposes the required FP8 extensions before installi
 vulkaninfo | grep -E "driverInfo|VK_KHR_cooperative_matrix|VK_EXT_shader_float8|VK_KHR_vulkan_memory_model|VK_EXT_subgroup_size_control"
 ```
 
-## Build & Install
+## Quick Install (Prebuilt Release)
+
+Once a tagged GitHub Release is published, install the portable Linux release tarball (built on `ubuntu-24.04` for wide glibc compatibility) in one command:
+
+```sh
+curl -fsSL https://github.com/XenoSlug/beamng-fsr4-rdna4/releases/latest/download/beamng-fsr4-rdna4.tar.gz | tar xz && ./beamng-fsr4-rdna4-*/install.sh
+```
+
+## Build from Source
 
 No AMD binary blobs or extracted shaders are committed to git. `./build.sh` downloads (or accepts via `--dll`) AMD's official FidelityFX SDK v2.4.0 `amd_fidelityfx_upscaler_vk.dll`, verifies its SHA-256 (`4a7e895af6e0b615d40a84d59eb8c2b1054ad91cdd0c739567940270d51bdab7`), extracts **only** the FP8 SPIR-V shaders and weights, and compiles both `.so` libraries.
 

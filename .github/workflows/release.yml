@@ -1,0 +1,72 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build g++ python3 libvulkan-dev curl binutils
+
+      - name: Build FP8 backend, Vulkan layer, and tests
+        run: ./build.sh --build-tests
+
+      - name: Run unit and integration test suite
+        run: ./tests/run_tests.sh
+
+      - name: Package portable Linux release tarball
+        run: |
+          ver=$(cat VERSION)
+          if [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then
+            ver="${GITHUB_REF#refs/tags/v}"
+          fi
+          ./package.sh "$ver"
+          unpack=$(mktemp -d)
+          tar -xzf dist/beamng-fsr4-rdna4.tar.gz -C "$unpack"
+          ./tests/test_menu_mod.sh "$unpack"/beamng-fsr4-rdna4-*/bng_fsr4_rdna4.zip
+          sandbox=$(mktemp -d)
+          (cd "$unpack"/beamng-fsr4-rdna4-* && \
+            XDG_DATA_HOME="$sandbox/data" XDG_CACHE_HOME="$sandbox/cache" ./install.sh --no-menu-mod)
+          test -f "$sandbox/data/bng-fsr4/libVkLayer_bng_fsr4.so"
+          test -f "$sandbox/data/bng-fsr4/amd_fidelityfx_upscaler_vk.so"
+          test -f "$sandbox/data/vulkan/implicit_layer.d/VkLayer_bng_fsr4.json"
+          XDG_DATA_HOME="$sandbox/data" XDG_CACHE_HOME="$sandbox/cache" "$sandbox/data/bng-fsr4/uninstall.sh"
+          rm -rf "$unpack" "$sandbox"
+          (cd dist && sha256sum beamng-fsr4-rdna4.tar.gz > SHA256SUMS)
+
+      - name: Upload release workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: beamng-fsr4-rdna4-release
+          path: |
+            dist/beamng-fsr4-rdna4.tar.gz
+            dist/SHA256SUMS
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="${GITHUB_REF#refs/tags/}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" --clobber dist/beamng-fsr4-rdna4.tar.gz dist/SHA256SUMS
+          else
+            gh release create "$tag" dist/beamng-fsr4-rdna4.tar.gz dist/SHA256SUMS \
+              --title "beamng-fsr4-rdna4 ${tag}" \
+              --generate-notes
+          fi

@@ -33,6 +33,7 @@ jobs:
           echo "PKG_PATH=$pkg" >> "$GITHUB_ENV"
           unpack=$(mktemp -d)
           tar -xzf "$pkg" -C "$unpack"
+          ./tests/test_menu_mod.sh "$unpack"/beamng-fsr4-rdna4-*/bng_fsr4_rdna4.zip
           sandbox=$(mktemp -d)
           (cd "$unpack"/beamng-fsr4-rdna4-* && \
             XDG_DATA_HOME="$sandbox/data" XDG_CACHE_HOME="$sandbox/cache" ./install.sh --no-menu-mod)

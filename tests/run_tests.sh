@@ -7,6 +7,7 @@ cd "$(dirname "$0")/.."
 ./build/tests/test_ffx_integration build/amd_fidelityfx_upscaler_vk.so
 ./tests/test_manifest_and_exports.sh
 ./tests/test_dll_verify.sh
+./tests/test_menu_mod.sh
 
 # Smoke-test repo install.sh & uninstall.sh in an isolated XDG sandbox
 sandbox=$(mktemp -d)
@@ -18,6 +19,7 @@ XDG_DATA_HOME="$sandbox/data" XDG_CACHE_HOME="$sandbox/cache" ./install.sh >/dev
 [ -f "$sandbox/data/bng-fsr4/uninstall.sh" ]
 [ -f "$sandbox/data/vulkan/implicit_layer.d/VkLayer_bng_fsr4.json" ]
 [ -f "$sandbox/data/BeamNG/BeamNG.drive/current/mods/bng_fsr4_rdna4.zip" ]
+./tests/test_menu_mod.sh "$sandbox/data/BeamNG/BeamNG.drive/current/mods/bng_fsr4_rdna4.zip"
 python3 - "$sandbox/data/vulkan/implicit_layer.d/VkLayer_bng_fsr4.json" "$sandbox/data/bng-fsr4/libVkLayer_bng_fsr4.so" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1]))

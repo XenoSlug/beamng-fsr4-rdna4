@@ -4,7 +4,9 @@
 local M = {}
 
 local customKey = 'ui.options.graphics.antialiasMode.fsrCustom'
-local fp8Key = 'ui.options.graphics.antialiasMode.bngFsr4Rdna4'
+-- Use a literal display string without a `ui.` prefix so BeamNG renders it
+-- verbatim across all UI languages instead of failing a locale lookup.
+local fp8Label = 'FSR 4.1.2 FP8 (Linux)'
 local vfsStatusFile = '/temp/bng_fsr4/status.json'
 local pollInterval, staleAfter = 5, 30
 
@@ -55,7 +57,7 @@ local function wrapOption()
     local modes = getModes(...)
     if active and type(modes) == 'table' and type(modes.values) == 'table' then
       for i, value in ipairs(modes.values) do
-        if value == customKey then modes.values[i] = fp8Key end
+        if value == customKey then modes.values[i] = fp8Label end
       end
     end
     return modes

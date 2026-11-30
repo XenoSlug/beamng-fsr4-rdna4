@@ -12,7 +12,17 @@ vulkaninfo | grep -E "cooperativeMatrix\b|shaderFloat8\b|shaderFloat8Cooperative
 
 If any of those extensions or features are missing, the layer will automatically leave `VkDeviceCreateInfo` untouched and pass through to BeamNG's native **FSR 3 (custom)**.
 
-## 2. Build Prerequisites
+## 2. Quick Install (Prebuilt Release)
+
+Once a tagged GitHub Release is published, install the portable `ubuntu-24.04` release build in one command:
+
+```sh
+curl -fsSL https://github.com/XenoSlug/beamng-fsr4-rdna4/releases/latest/download/beamng-fsr4-rdna4.tar.gz | tar xz && ./beamng-fsr4-rdna4-*/install.sh
+```
+
+*(Pass `--no-menu-mod` after `./install.sh` if you prefer to omit `bng_fsr4_rdna4.zip`.)*
+
+## 3. Build Prerequisites (Building from Source)
 
 - **Arch Linux:** `sudo pacman -S cmake ninja gcc python vulkan-headers curl`
 - **Ubuntu / Debian:** `sudo apt install cmake ninja-build g++ python3 libvulkan-dev curl binutils`
@@ -20,7 +30,7 @@ If any of those extensions or features are missing, the layer will automatically
 
 > Note: `./build.sh` checks whether your system `<vulkan/vulkan_core.h>` defines `VK_EXT_SHADER_FLOAT8_EXTENSION_NAME`. On older distros (e.g. Ubuntu 24.04) where system headers predate FP8, `./build.sh` automatically fetches and SHA-256 verifies Khronos `Vulkan-Headers` (`vulkan-sdk-1.4.363.0`) into `build/deps/`.
 
-## 3. Build and Install
+## 4. Build and Install
 
 ### Online build (auto-downloads & verifies AMD DLL)
 
@@ -49,7 +59,7 @@ If any of those extensions or features are missing, the layer will automatically
 | Implicit Vulkan layer manifest | `~/.local/share/vulkan/implicit_layer.d/VkLayer_bng_fsr4.json` |
 | Optional Lua menu label mod | `~/.local/share/BeamNG/BeamNG.drive/current/mods/bng_fsr4_rdna4.zip` |
 
-## 4. Enable in BeamNG.drive
+## 5. Enable in BeamNG.drive
 
 1. In Steam: **BeamNG.drive → Properties → Launch Options**:
    ```
@@ -58,7 +68,7 @@ If any of those extensions or features are missing, the layer will automatically
    *(The layer stays inert in all non-`BeamNG.drive` processes even when `BNG_FSR4=1` is inherited by Steam/wrappers.)*
 2. Launch BeamNG.drive (Vulkan renderer) and set **Options → Graphics → Anti-aliasing** to **FSR 3 (custom)** (displayed as **FSR 4.1.2 FP8 (Linux)** when FP8 is active and the menu mod is enabled).
 
-## 5. Runtime Environment Variables & Toggles
+## 6. Runtime Environment Variables & Toggles
 
 | Variable / File | Effect |
 |---|---|
@@ -71,7 +81,7 @@ If any of those extensions or features are missing, the layer will automatically
 | `~/.cache/bng-fsr4/fsr4.disable` | Create while running to hand back to native FSR 3 (after 32 handover frames); delete to re-enable |
 | `~/.cache/bng-fsr4/fsr3skip.disable` | Create while running to stop skipping FSR 3 intermediate passes |
 
-## 6. Inspecting Logs & Live Status
+## 7. Inspecting Logs & Live Status
 
 - `~/.cache/bng-fsr4/events.log`: shows GPU name, Mesa driver version, FP8 capability gate result (`PASS` or exact missing extension/feature), active status (`FP8 active` vs `passthrough to native FSR 3`), and periodic `FSR4: frames replaced ... hard ...` lines.
 - `~/.cache/bng-fsr4/status.json`: live JSON status (`"status": "fp8"` vs `"status": "passthrough"`).

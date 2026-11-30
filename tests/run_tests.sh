@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+./build/tests/test_device_patch
+./build/tests/test_layer_config
+./build/tests/test_ffx_integration build/amd_fidelityfx_upscaler_vk.so
+./tests/test_manifest_and_exports.sh
+./tests/test_dll_verify.sh
+
+# Smoke-test repo install.sh & uninstall.sh in an isolated XDG sandbox
+sandbox=$(mktemp -d)
+trap 'rm -rf "$sandbox"' EXIT
+mkdir -p "$sandbox/data/BeamNG/BeamNG.drive/current/mods"
+XDG_DATA_HOME="$sandbox/data" XDG_CACHE_HOME="$sandbox/cache" ./install.sh >/dev/null
+[ -f "$sandbox/data/bng-fsr4/libVkLayer_bng_fsr4.so" ]
+[ -f "$sandbox/data/bng-fsr4/amd_fidelityfx_upscaler_vk.so" ]
+[ -f "$sandbox/data/bng-fsr4/uninstall.sh" ]
+[ -f "$sandbox/data/vulkan/implicit_layer.d/VkLayer_bng_fsr4.json" ]
+[ -f "$sandbox/data/BeamNG/BeamNG.drive/current/mods/bng_fsr4_rdna4.zip" ]
+python3 - "$sandbox/data/vulkan/implicit_layer.d/VkLayer_bng_fsr4.json" "$sandbox/data/bng-fsr4/libVkLayer_bng_fsr4.so" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["layer"]["library_path"] == sys.argv[2]
+PY
+XDG_DATA_HOME="$sandbox/data" XDG_CACHE_HOME="$sandbox/cache" "$sandbox/data/bng-fsr4/uninstall.sh" >/dev/null
+[ ! -e "$sandbox/data/vulkan/implicit_layer.d/VkLayer_bng_fsr4.json" ]
+[ ! -e "$sandbox/data/bng-fsr4" ]
+[ ! -e "$sandbox/data/BeamNG/BeamNG.drive/current/mods/bng_fsr4_rdna4.zip" ]
+
+echo "ALL SUITE CHECKS PASSED"

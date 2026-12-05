@@ -52,8 +52,6 @@ inline T VkStruct(VkStructureType st, void* next = nullptr) {
 }
 
 constexpr uint64_t kFsr4VersionId = 0xf5a5ca1e01001002ull;
-constexpr uint32_t kMaxOutputWidth = 7680;
-constexpr uint32_t kMaxOutputHeight = 4320;
 constexpr int kRbSlots = 16;
 constexpr int kRbBytes = 256;
 constexpr int kRcasBytes = 16;
@@ -367,6 +365,8 @@ struct Fsr4State {
     bool fp8_device_ready = false;
     bool enable_auto_exposure = false;
     bool failed = false;
+    bool out_of_range = false;
+    bng_fsr4::FailedContextDims failed_dims;
     std::string status_reason = "initializing";
 
     uint32_t ctx_max_rw = 0, ctx_max_rh = 0;
@@ -431,7 +431,8 @@ void UpdateStatusNow(bool force = false) {
     static double last_time = -1e9;
     static bool last_active = false;
     static bool have_last = false;
-    const bool active = g_f4.fp8_device_ready && !g_f4.failed && !OutFileExists(kFsr4Disable);
+    const bool active = g_f4.fp8_device_ready && !g_f4.failed && !g_f4.failed_dims.failed &&
+                        !g_f4.out_of_range && !OutFileExists(kFsr4Disable);
     timespec now{};
     clock_gettime(CLOCK_MONOTONIC, &now);
     const double t = static_cast<double>(now.tv_sec) + static_cast<double>(now.tv_nsec) * 1e-9;
@@ -681,7 +682,10 @@ void F4CaptureInputs(VkCommandBuffer c) {
 }
 
 bool F4ShouldSkipChain() {
-    if (!g_cfg.skip_fsr3 || g_f4.failed || !g_f4.fp8_device_ready || !g_f4.ctx || g_skip.last_soft) return false;
+    if (!g_cfg.skip_fsr3 || g_f4.failed || g_f4.failed_dims.failed || g_f4.out_of_range ||
+        !g_f4.fp8_device_ready || !g_f4.ctx || g_skip.last_soft) {
+        return false;
+    }
     if (!g_f4.used || g_f4.last_used != g_f4.counter) return false;
     if (OutFileExists(kFsr4Disable) || OutFileExists(kSkipDisable)) return false;
     return true;
@@ -751,7 +755,8 @@ bool EnsureFfxContext(Dev* dev, uint32_t rw, uint32_t rh, uint32_t ow, uint32_t 
     const ffxReturnCode_t rc = g_ffx.create(&g_f4.ctx, &cc.header, nullptr);
     if (rc != FFX_API_RETURN_OK || !g_f4.ctx) {
         g_f4.ctx = nullptr;
-        Ev("FSR4: ffxCreateContext FP8 failed (rc=%u) -> passthrough to native FSR 3", rc);
+        Ev("FSR4: ffxCreateContext FP8 failed (rc=%u, %ux%u -> %ux%u) -> passthrough to native FSR 3 "
+           "(will retry if dimensions change)", rc, rw, rh, ow, oh);
         return false;
     }
     g_f4.ctx_max_rw = cc.maxRenderSize.width;
@@ -805,9 +810,15 @@ bool F4TryReplaceRcas(VkCommandBuffer c) {
     ImageInfo oinf{};
     int ol = 0;
     if (!BoundImage(c, 31, &oi, &oinf, &ol) || ol != VK_IMAGE_LAYOUT_GENERAL) return fail("output binding unexpected");
-    if (!oinf.w || !oinf.h || oinf.w > kMaxOutputWidth || oinf.h > kMaxOutputHeight) {
+    if (!bng_fsr4::IsSupportedOutputSize(oinf.w, oinf.h)) {
+        if (!g_f4.out_of_range) {
+            g_f4.out_of_range = true;
+            g_f4.status_reason = "output size out of range (max 7680x4320)";
+            UpdateStatusNow(true);
+        }
         return fail("output size out of range (max 7680x4320)");
     }
+    g_f4.out_of_range = false;
     if (!g_f4.have_offset || !g_f4.seq_len) {
         if (!soft_fail("no CB readback yet")) return false;
     } else if (g_in.cinf.w != g_f4.rw || g_in.cinf.h != g_f4.rh || oinf.w != g_f4.ow || oinf.h != g_f4.oh) {
@@ -839,13 +850,17 @@ bool F4TryReplaceRcas(VkCommandBuffer c) {
         if (!g_f4.have[ph] && !soft_fail("jitter phase not learned yet")) return false;
     }
 
+    if (g_f4.failed_dims.Matches(g_in.cinf.w, g_in.cinf.h, oinf.w, oinf.h)) {
+        return fail("ffxCreateContext failed");
+    }
     Dev* dev = D(c);
     if (!EnsureFfxContext(dev, g_in.cinf.w, g_in.cinf.h, oinf.w, oinf.h)) {
-        g_f4.failed = true;
+        g_f4.failed_dims.Record(g_in.cinf.w, g_in.cinf.h, oinf.w, oinf.h);
         g_f4.status_reason = "ffxCreateContext failed";
         UpdateStatusNow(true);
         return fail("ffxCreateContext failed");
     }
+    g_f4.failed_dims.Clear();
 
     CbInfo game_state{};
     PipeInfo game_pipe{};
@@ -951,10 +966,14 @@ bool F4TryReplaceRcas(VkCommandBuffer c) {
         return fail("ffxDispatch failed");
     }
 
-    if (!g_f4.why.empty()) {
-        Ev("FSR4: FP8 resumed at counter=%llu after %s",
-           static_cast<unsigned long long>(g_f4.counter), g_f4.why.c_str());
-        g_f4.why.clear();
+    if (!g_f4.why.empty() || g_f4.status_reason != "FP8 active") {
+        if (!g_f4.why.empty()) {
+            Ev("FSR4: FP8 resumed at counter=%llu after %s",
+               static_cast<unsigned long long>(g_f4.counter), g_f4.why.c_str());
+            g_f4.why.clear();
+        }
+        g_f4.status_reason = "FP8 active";
+        UpdateStatusNow(true);
     }
     if (soft) {
         ++g_skip.soft;

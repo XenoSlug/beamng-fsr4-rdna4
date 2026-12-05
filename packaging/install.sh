@@ -31,6 +31,20 @@ if [[ -f SHA256SUMS ]]; then
 fi
 
 mkdir -p "$dest" "$manifests"
+
+shopt -s nullglob
+for stale_manifest in "$manifests"/bng_fsr4*.json "$manifests"/VkLayer_bng_fsr4*.json; do
+    [[ "$(basename "$stale_manifest")" == "VkLayer_bng_fsr4.json" ]] && continue
+    echo "Warning: removing conflicting upstream implicit layer manifest: $stale_manifest" >&2
+    rm -f "$stale_manifest"
+done
+shopt -u nullglob
+
+if [[ -f "$userfolder/mods/bng_fsr4_linux.zip" ]]; then
+    echo "Warning: removing conflicting upstream menu mod: $userfolder/mods/bng_fsr4_linux.zip" >&2
+    rm -f "$userfolder/mods/bng_fsr4_linux.zip"
+fi
+
 install -m 0755 libVkLayer_bng_fsr4.so "$dest/libVkLayer_bng_fsr4.so"
 install -m 0755 amd_fidelityfx_upscaler_vk.so "$dest/amd_fidelityfx_upscaler_vk.so"
 install -m 0755 uninstall.sh "$dest/uninstall.sh"

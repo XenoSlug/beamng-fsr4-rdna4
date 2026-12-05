@@ -22,6 +22,27 @@ struct SharpConfig {
     float initial_value = -1.0f; // < 0 means disabled or waiting for cbRCAS
 };
 
+inline constexpr uint32_t kMaxOutputWidth = 7680;
+inline constexpr uint32_t kMaxOutputHeight = 4320;
+
+/// Returns true when `(w, h)` is non-zero and within AMD's 8K output ceiling.
+bool IsSupportedOutputSize(uint32_t w, uint32_t h);
+
+/// Tracks the last `(renderW, renderH, outputW, outputH)` tuple that failed
+/// context creation so the layer stays in fail-open without retrying every frame
+/// until dimensions actually change.
+struct FailedContextDims {
+    bool failed = false;
+    uint32_t rw = 0;
+    uint32_t rh = 0;
+    uint32_t ow = 0;
+    uint32_t oh = 0;
+
+    bool Matches(uint32_t render_w, uint32_t render_h, uint32_t output_w, uint32_t output_h) const;
+    void Record(uint32_t render_w, uint32_t render_h, uint32_t output_w, uint32_t output_h);
+    void Clear();
+};
+
 /// Resolves runtime configuration from environment, executable name, and
 /// shared object location.
 RuntimeConfig LoadRuntimeConfig(const char* exe_path, void* symbol_in_layer);

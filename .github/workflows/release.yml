@@ -74,7 +74,7 @@ jobs:
 
           ### Quick Install
           ```sh
-          curl -fsSL https://github.com/XenoSlug/beamng-fsr4-rdna4/releases/latest/download/beamng-fsr4-rdna4.tar.gz | tar xz && ./beamng-fsr4-rdna4-*/install.sh
+          tmp=$(mktemp -d) && trap 'rm -rf "$tmp"' EXIT && curl -fsSL https://github.com/XenoSlug/beamng-fsr4-rdna4/releases/latest/download/beamng-fsr4-rdna4.tar.gz | tar xz -C "$tmp" && "$tmp"/beamng-fsr4-rdna4-*/install.sh
           ```
           Then set Steam Launch Options to `BNG_FSR4=1 %command%` and select **FSR 3 (custom)** in-game (displays as **FSR 4.1.2 FP8 (Linux)** when active).
 

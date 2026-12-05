@@ -310,6 +310,15 @@ VkImageLayout layout_of_state(uint32_t state) {
     }
 }
 
+constexpr uint32_t kMaxFsr4Width = 7680;
+constexpr uint32_t kMaxFsr4Height = 4320;
+
+bool valid_upscale_dims(uint32_t rw, uint32_t rh, uint32_t ow, uint32_t oh) {
+    return rw > 0 && rh > 0 && ow > 0 && oh > 0 &&
+           rw <= kMaxFsr4Width && rh <= kMaxFsr4Height &&
+           ow <= kMaxFsr4Width && oh <= kMaxFsr4Height;
+}
+
 const GenBucket* bucket_for(const GenNet& net, uint32_t w, uint32_t h) {
     for (const GenBucket& b : net.buckets)
         if (w <= b.max_w && h <= b.max_h) return &b;
@@ -349,8 +358,8 @@ void pass_groups(const GenGroups& r, const GenModule& m, uint32_t w, uint32_t h,
     g[2] = 1;
     if (r.s == 255) {
         const uint32_t tx = t[m.post_tensor][0], ty = t[m.post_tensor][1];
-        const uint32_t px = std::min(m.post_b[0] - tx, static_cast<uint32_t>(m.post_cap[0]));
-        const uint32_t py = std::min(m.post_b[1] - ty, static_cast<uint32_t>(m.post_cap[1]));
+        const uint32_t px = (tx < m.post_b[0]) ? std::min(m.post_b[0] - tx, static_cast<uint32_t>(m.post_cap[0])) : 0u;
+        const uint32_t py = (ty < m.post_b[1]) ? std::min(m.post_b[1] - ty, static_cast<uint32_t>(m.post_cap[1])) : 0u;
         const uint32_t row = 1 + tx + px;
         const uint32_t count = row + ty + ty * px + row * py;
         g[0] = div_up(count, m.local);
@@ -456,6 +465,7 @@ void destroy(Context* c) {
 
 bool amd_memory_usage(const Vk& vk, VkDevice device, const GenNet& net, uint32_t W, uint32_t H, uint32_t max_rw, uint32_t max_rh, uint32_t flags,
                       uint64_t* total) {
+    if (!valid_upscale_dims(max_rw, max_rh, W, H)) return false;
     auto image = [&](VkFormat f, uint32_t w, uint32_t h, VkImageUsageFlags usage) -> uint64_t {
         auto ci = vk_struct<VkImageCreateInfo>(VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO);
         ci.imageType = VK_IMAGE_TYPE_2D;
@@ -717,6 +727,10 @@ ffxReturnCode_t dispatch_upscale(Context& c, const ffxDispatchDescUpscale& d) {
     }
     const uint32_t W = d.upscaleSize.width ? d.upscaleSize.width : c.width;
     const uint32_t H = d.upscaleSize.height ? d.upscaleSize.height : c.height;
+    if (!valid_upscale_dims(rw, rh, W, H) || W > c.width || H > c.height || rw > c.max_rw || rh > c.max_rh) {
+        tell(c.message, FFX_API_MESSAGE_TYPE_ERROR, "upscale or render dimensions exceed context bounds");
+        return FFX_API_RETURN_ERROR_PARAMETER;
+    }
     const uint32_t cf = c.flags, df = d.flags;
 
     const uint32_t slot = c.slot;
@@ -986,6 +1000,13 @@ ffxReturnCode_t ffxCreateContext(ffxContext* context, ffxCreateContextDescHeader
                 static_cast<unsigned long long>(ov->versionId), static_cast<unsigned long long>(VERSION_ID));
             return FFX_API_RETURN_NO_PROVIDER;
         }
+    }
+    if (!valid_upscale_dims(up->maxRenderSize.width, up->maxRenderSize.height,
+                            up->maxUpscaleSize.width, up->maxUpscaleSize.height)) {
+        say(true, "upscale dimensions %ux%u (max render %ux%u) out of supported range (max 7680x4320)",
+            up->maxUpscaleSize.width, up->maxUpscaleSize.height,
+            up->maxRenderSize.width, up->maxRenderSize.height);
+        return FFX_API_RETURN_ERROR_PARAMETER;
     }
 
     const InstanceProcs procs = resolve_instance_procs(desc);

@@ -133,6 +133,30 @@ SharpConfig LoadSharpConfig() {
     return sc;
 }
 
+bool IsSupportedOutputSize(uint32_t w, uint32_t h) {
+    return w > 0 && h > 0 && w <= kMaxOutputWidth && h <= kMaxOutputHeight;
+}
+
+bool FailedContextDims::Matches(uint32_t render_w, uint32_t render_h, uint32_t output_w, uint32_t output_h) const {
+    return failed && rw == render_w && rh == render_h && ow == output_w && oh == output_h;
+}
+
+void FailedContextDims::Record(uint32_t render_w, uint32_t render_h, uint32_t output_w, uint32_t output_h) {
+    failed = true;
+    rw = render_w;
+    rh = render_h;
+    ow = output_w;
+    oh = output_h;
+}
+
+void FailedContextDims::Clear() {
+    failed = false;
+    rw = 0;
+    rh = 0;
+    ow = 0;
+    oh = 0;
+}
+
 void WriteLiveStatusFiles(
     const RuntimeConfig& cfg,
     bool fp8_active,

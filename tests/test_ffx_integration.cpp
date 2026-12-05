@@ -221,6 +221,51 @@ int main(int argc, char** argv) {
     cc.header.pNext = &ov.header;
     assert(create(&ctx, &cc.header, nullptr) == FFX_API_RETURN_NO_PROVIDER);
 
+    // 5. >4K / ultrawide dimensions (5120x1440, 5120x2880, 7680x4320) pass dimension validation,
+    //    while sizes above 7680x4320 or zero return ERROR_PARAMETER (and recover on return to valid sizes).
+    ffxCreateContextDescUpscale cc_dim{};
+    cc_dim.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE;
+    cc_dim.header.pNext = &be.header;
+
+    const struct { uint32_t rw, rh, ow, oh; } valid_ultrawide_sizes[] = {
+        {3413, 960, 5120, 1440},
+        {3413, 1920, 5120, 2880},
+        {5120, 2880, 7680, 4320},
+    };
+    for (const auto& s : valid_ultrawide_sizes) {
+        qrr.displayWidth = s.ow;
+        qrr.displayHeight = s.oh;
+        qrr.qualityMode = FFX_UPSCALE_QUALITY_MODE_QUALITY;
+        assert(query(nullptr, &qrr.header) == FFX_API_RETURN_OK);
+        assert(rw > 0 && rh > 0 && rw <= s.ow && rh <= s.oh);
+
+        cc_dim.maxRenderSize = {s.rw, s.rh};
+        cc_dim.maxUpscaleSize = {s.ow, s.oh};
+        ctx = nullptr;
+        assert(create(&ctx, &cc_dim.header, nullptr) == FFX_API_RETURN_NO_PROVIDER);
+        assert(ctx == nullptr);
+    }
+
+    const struct { uint32_t rw, rh, ow, oh; } invalid_sizes[] = {
+        {5120, 2880, 7681, 4320},
+        {5120, 2880, 7680, 4321},
+        {7681, 4320, 7680, 4320},
+        {1706, 960, 0, 1440},
+        {0, 960, 5120, 1440},
+    };
+    for (const auto& s : invalid_sizes) {
+        cc_dim.maxRenderSize = {s.rw, s.rh};
+        cc_dim.maxUpscaleSize = {s.ow, s.oh};
+        ctx = nullptr;
+        assert(create(&ctx, &cc_dim.header, nullptr) == FFX_API_RETURN_ERROR_PARAMETER);
+        assert(ctx == nullptr);
+    }
+
+    // Returning to 5120x1440 after an out-of-range error succeeds dimension checks cleanly
+    cc_dim.maxRenderSize = {3413, 960};
+    cc_dim.maxUpscaleSize = {5120, 1440};
+    assert(create(&ctx, &cc_dim.header, nullptr) == FFX_API_RETURN_NO_PROVIDER);
+
     dlclose(lib);
     std::cout << "test_ffx_integration: ALL TESTS PASSED\n";
     return 0;

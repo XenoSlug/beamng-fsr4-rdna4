@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 280" width="1280" height="280" role="img" aria-label="beamng-fsr4-rdna4 — Native Linux AMD FSR 4.1.2 FP8 for Mesa RADV and BeamNG.drive">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b0d11" />
+      <stop offset="65%" stop-color="#10131a" />
+      <stop offset="100%" stop-color="#140c11" />
+    </linearGradient>
+    <radialGradient id="crimsonGlow" cx="82%" cy="46%" r="48%">
+      <stop offset="0%" stop-color="#e11d48" stop-opacity="0.22" />
+      <stop offset="55%" stop-color="#ef4444" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#0b0d11" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="accentBar" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ef4444" />
+      <stop offset="100%" stop-color="#e11d48" />
+    </linearGradient>
+    <linearGradient id="circuitLine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#e11d48" stop-opacity="0" />
+      <stop offset="50%" stop-color="#e11d48" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#ef4444" stop-opacity="0.9" />
+    </linearGradient>
+    <pattern id="techGrid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#ffffff" stroke-opacity="0.035" stroke-width="1" />
+    </pattern>
+    <clipPath id="cardClip">
+      <rect x="2" y="2" width="1276" height="276" rx="16" />
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#cardClip)">
+    <!-- Matte dark slate base -->
+    <rect width="1280" height="280" fill="url(#bgGrad)" />
+    <rect width="1280" height="280" fill="url(#techGrid)" />
+    <rect width="1280" height="280" fill="url(#crimsonGlow)" />
+
+    <!-- Subtle top & bottom hairline accents -->
+    <rect x="0" y="0" width="1280" height="3" fill="url(#circuitLine)" opacity="0.7" />
+    <line x1="72" y1="242" x2="860" y2="242" stroke="#1e2430" stroke-width="1" />
+
+    <!-- Technical circuit traces & RDNA 4 / FP8 vector motif on right -->
+    <g opacity="0.88">
+      <path d="M 885 76 H 965 L 985 96 H 1045" fill="none" stroke="#2a3140" stroke-width="1.5" />
+      <path d="M 860 140 H 995" fill="none" stroke="url(#circuitLine)" stroke-width="1.75" />
+      <path d="M 885 204 H 965 L 985 184 H 1045" fill="none" stroke="#2a3140" stroke-width="1.5" />
+
+      <circle cx="885" cy="76" r="3" fill="#e11d48" opacity="0.65" />
+      <circle cx="860" cy="140" r="3.5" fill="#ef4444" />
+      <circle cx="885" cy="204" r="3" fill="#e11d48" opacity="0.65" />
+
+      <!-- Matrix tile representation -->
+      <rect x="1046" y="66" width="162" height="148" rx="12" fill="#0d1016" stroke="#283042" stroke-width="1.5" />
+      <rect x="1046" y="66" width="162" height="4" rx="2" fill="url(#accentBar)" />
+
+      <!-- 4x2 shader/matrix micro-blocks -->
+      <rect x="1064" y="86" width="28" height="20" rx="4" fill="#171c26" stroke="#2a3244" />
+      <rect x="1098" y="86" width="28" height="20" rx="4" fill="#1d141b" stroke="#e11d48" stroke-opacity="0.55" />
+      <rect x="1132" y="86" width="28" height="20" rx="4" fill="#171c26" stroke="#2a3244" />
+      <rect x="1166" y="86" width="24" height="20" rx="4" fill="#29121a" stroke="#ef4444" stroke-opacity="0.7" />
+
+      <rect x="1064" y="114" width="28" height="20" rx="4" fill="#29121a" stroke="#ef4444" stroke-opacity="0.7" />
+      <rect x="1098" y="114" width="28" height="20" rx="4" fill="#171c26" stroke="#2a3244" />
+      <rect x="1132" y="114" width="28" height="20" rx="4" fill="#1d141b" stroke="#e11d48" stroke-opacity="0.55" />
+      <rect x="1166" y="114" width="24" height="20" rx="4" fill="#171c26" stroke="#2a3244" />
+
+      <text x="1127" y="166" text-anchor="middle" fill="#f8fafc" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="22" font-weight="700" letter-spacing="2">FP8</text>
+      <text x="1127" y="191" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" letter-spacing="1.2">GFX12  •  VK 1.3+</text>
+    </g>
+
+    <!-- Left crimson vertical accent bar -->
+    <rect x="64" y="64" width="6" height="152" rx="3" fill="url(#accentBar)" />
+
+    <!-- Eyebrow tag -->
+    <rect x="92" y="64" width="166" height="24" rx="5" fill="#1a1217" stroke="#e11d48" stroke-opacity="0.55" stroke-width="1" />
+    <text x="175" y="80" text-anchor="middle" fill="#fda4af" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" font-weight="600" letter-spacing="1.3">RDNA 4 STRICT FP8</text>
+
+    <!-- Main Title -->
+    <text x="90" y="146" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="54" font-weight="800" letter-spacing="-0.8">beamng-fsr4-rdna4</text>
+
+    <!-- Subtitle -->
+    <text x="92" y="192" fill="#cbd5e1" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="21" font-weight="500" letter-spacing="0.2">Native Linux AMD FSR 4.1.2 FP8  •  Mesa RADV  •  BeamNG.drive</text>
+
+    <!-- Subtle footer telemetry line -->
+    <text x="92" y="226" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" letter-spacing="0.5">VK_LAYER_BNG_fsr4  |  up to 7680x4320  |  non-sticky FSR 3 fail-open</text>
+  </g>
+
+  <!-- Crisp outer border for light/dark theme separation -->
+  <rect x="2" y="2" width="1276" height="276" rx="16" fill="none" stroke="#222836" stroke-width="1.5" />
+</svg>

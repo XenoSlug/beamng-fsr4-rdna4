@@ -91,6 +91,45 @@ int main() {
     setenv("BNG_FSR4_NO_SHARPEN", "1", 1);
     assert(bng_fsr4::LoadSharpConfig().mode == bng_fsr4::SharpMode::Off);
 
+    // 6. Ultrawide / >4K resolution validation (up to 7680x4320)
+    assert(bng_fsr4::IsSupportedOutputSize(1920, 1080));
+    assert(bng_fsr4::IsSupportedOutputSize(2560, 1440));
+    assert(bng_fsr4::IsSupportedOutputSize(3840, 2160));
+    assert(bng_fsr4::IsSupportedOutputSize(3840, 2400));
+    assert(bng_fsr4::IsSupportedOutputSize(5120, 1440));
+    assert(bng_fsr4::IsSupportedOutputSize(5120, 2160));
+    assert(bng_fsr4::IsSupportedOutputSize(5120, 2880));
+    assert(bng_fsr4::IsSupportedOutputSize(7680, 4320));
+    assert(!bng_fsr4::IsSupportedOutputSize(0, 1440));
+    assert(!bng_fsr4::IsSupportedOutputSize(5120, 0));
+    assert(!bng_fsr4::IsSupportedOutputSize(7681, 4320));
+    assert(!bng_fsr4::IsSupportedOutputSize(7680, 4321));
+    assert(!bng_fsr4::IsSupportedOutputSize(8192, 4320));
+
+    // Non-sticky recovery check: leaving unsupported size returns to valid state
+    bool in_supported = bng_fsr4::IsSupportedOutputSize(5120, 1440);
+    assert(in_supported);
+    in_supported = bng_fsr4::IsSupportedOutputSize(7681, 4320);
+    assert(!in_supported);
+    in_supported = bng_fsr4::IsSupportedOutputSize(5120, 1440);
+    assert(in_supported);
+
+    // 7. Non-sticky EnsureFfxContext failure tuple tracking
+    bng_fsr4::FailedContextDims failed_dims;
+    assert(!failed_dims.failed);
+    assert(!failed_dims.Matches(3413, 960, 5120, 1440));
+    failed_dims.Record(3413, 960, 5120, 1440);
+    assert(failed_dims.failed);
+    assert(failed_dims.Matches(3413, 960, 5120, 1440));
+    // Any changed dimension must miss so EnsureFfxContext is retried cleanly
+    assert(!failed_dims.Matches(3412, 960, 5120, 1440));
+    assert(!failed_dims.Matches(3413, 961, 5120, 1440));
+    assert(!failed_dims.Matches(3413, 960, 5120, 2880));
+    assert(!failed_dims.Matches(1706, 960, 2560, 1440));
+    failed_dims.Clear();
+    assert(!failed_dims.failed);
+    assert(!failed_dims.Matches(3413, 960, 5120, 1440));
+
     std::cout << "test_layer_config: ALL TESTS PASSED\n";
     return 0;
 }

@@ -14,7 +14,7 @@ if [[ ! -f build/libVkLayer_bng_fsr4.so || ! -f build/amd_fidelityfx_upscaler_vk
 fi
 
 rm -rf "$out" "dist/${name}.tar.gz"
-mkdir -p "$out/docs" "$out/notices/fsr4up-vk" "$out/notices/amd-fidelityfx-api" \
+mkdir -p "$out/assets" "$out/docs" "$out/notices/fsr4up-vk" "$out/notices/amd-fidelityfx-api" \
          "$out/source/layer" "$out/source/packaging" "$out/source/third_party"
 
 install -m 0755 build/libVkLayer_bng_fsr4.so "$out/libVkLayer_bng_fsr4.so"
@@ -38,6 +38,7 @@ with zipfile.ZipFile(sys.argv[1], "w", compression=zipfile.ZIP_DEFLATED) as zf:
 PY
 
 cp README.md LICENSE VERSION "$out/"
+cp assets/banner.svg "$out/assets/"
 cp docs/*.md "$out/docs/"
 cp third_party/fsr4up-vk/LICENSE third_party/fsr4up-vk/THIRD_PARTY_NOTICES.md "$out/notices/fsr4up-vk/"
 cp third_party/amd-fidelityfx-api/LICENSE.md "$out/notices/amd-fidelityfx-api/"

@@ -70,11 +70,12 @@ jobs:
           ## BeamNG FSR 4.1.2 FP8 for Linux ({tag})
 
           - **Scope:** Strictly **RDNA 4 native FP8 only** (`VK_KHR_cooperative_matrix`, `VK_EXT_shader_float8`). No INT8/Lite shaders or `BNG_FSR4_VARIANT`; unsupported GPUs/drivers fall back cleanly to native **FSR 3 (custom)**.
+          - **Ultrawide, 8K & Upgrade Safety:** Supports outputs through `7680x4320`, recovers non-stickily from temporary `ffxCreateContext` failures or out-of-range sizes without per-frame stalls, removes conflicting `Mob1K7105/beamng-fsr4-linux` artifacts on install, and swaps `.so` binaries atomically during upgrades.
           - **Verified Hardware:** Live-tested end-to-end on **AMD Radeon RX 9060 XT (`RADV GFX1200`)**, **Mesa `26.3.1-arch1.3`**, **BeamNG.drive Alpha v0.40.6** (`1715x965 -> 2560x1440`): `FP8 capability check: PASS`, `status -> FP8 active`, `hard: 0`, RCAS slider tracking, literal `FSR 4.1.2 FP8 (Linux)` UI label, West Coast USA visual clarity gain over native FSR 3, and active MangoHud compatibility.
 
           ### Quick Install
           ```sh
-          tmp=$(mktemp -d) && trap 'rm -rf "$tmp"' EXIT && curl -fsSL https://github.com/XenoSlug/beamng-fsr4-rdna4/releases/latest/download/beamng-fsr4-rdna4.tar.gz | tar xz -C "$tmp" && "$tmp"/beamng-fsr4-rdna4-*/install.sh
+          (tmp=$(mktemp -d) && trap 'rm -rf "$tmp"' EXIT && curl -fsSL https://github.com/XenoSlug/beamng-fsr4-rdna4/releases/latest/download/beamng-fsr4-rdna4.tar.gz | tar xz -C "$tmp" && "$tmp"/beamng-fsr4-rdna4-*/install.sh)
           ```
           Then set Steam Launch Options to `BNG_FSR4=1 %command%` and select **FSR 3 (custom)** in-game (displays as **FSR 4.1.2 FP8 (Linux)** when active).
 

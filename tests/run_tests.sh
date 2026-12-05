@@ -46,4 +46,17 @@ grep -q "removing conflicting upstream" <<<"$install_log"
 [ -f "$col/data/bng-fsr4/libVkLayer_bng_fsr4.so" ]
 [ -f "$col/data/bng-fsr4/amd_fidelityfx_upscaler_vk.so" ]
 
+# Regression test: upgrading over an existing install swaps .so inodes cleanly
+old_inodes=$(python3 -c 'import os, sys; print(os.stat(sys.argv[1]).st_ino, os.stat(sys.argv[2]).st_ino)' \
+    "$col/data/bng-fsr4/libVkLayer_bng_fsr4.so" "$col/data/bng-fsr4/amd_fidelityfx_upscaler_vk.so")
+XDG_DATA_HOME="$col/data" XDG_CACHE_HOME="$col/cache" ./install.sh >/dev/null
+new_inodes=$(python3 -c 'import os, sys; print(os.stat(sys.argv[1]).st_ino, os.stat(sys.argv[2]).st_ino)' \
+    "$col/data/bng-fsr4/libVkLayer_bng_fsr4.so" "$col/data/bng-fsr4/amd_fidelityfx_upscaler_vk.so")
+python3 - "$old_inodes" "$new_inodes" <<'PY'
+import sys
+o1, o2 = sys.argv[1].split()
+n1, n2 = sys.argv[2].split()
+assert o1 != n1 and o2 != n2, f"expected new inodes on upgrade: {(o1, o2)} -> {(n1, n2)}"
+PY
+
 echo "ALL SUITE CHECKS PASSED"

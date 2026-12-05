@@ -28,7 +28,7 @@
 Install the prebuilt Linux release (built on `ubuntu-24.04`) using a self-cleaning temporary directory:
 
 ```sh
-tmp=$(mktemp -d) && trap 'rm -rf "$tmp"' EXIT && curl -fsSL https://github.com/XenoSlug/beamng-fsr4-rdna4/releases/latest/download/beamng-fsr4-rdna4.tar.gz | tar xz -C "$tmp" && "$tmp"/beamng-fsr4-rdna4-*/install.sh
+(tmp=$(mktemp -d) && trap 'rm -rf "$tmp"' EXIT && curl -fsSL https://github.com/XenoSlug/beamng-fsr4-rdna4/releases/latest/download/beamng-fsr4-rdna4.tar.gz | tar xz -C "$tmp" && "$tmp"/beamng-fsr4-rdna4-*/install.sh)
 ```
 
 > [!NOTE]

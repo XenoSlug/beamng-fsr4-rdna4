@@ -45,10 +45,20 @@ if [[ -f "$userfolder/mods/bng_fsr4_linux.zip" ]]; then
     rm -f "$userfolder/mods/bng_fsr4_linux.zip"
 fi
 
-install -m 0755 libVkLayer_bng_fsr4.so "$dest/libVkLayer_bng_fsr4.so"
-install -m 0755 amd_fidelityfx_upscaler_vk.so "$dest/amd_fidelityfx_upscaler_vk.so"
-install -m 0755 uninstall.sh "$dest/uninstall.sh"
-sed "s|@LIBRARY@|$dest/libVkLayer_bng_fsr4.so|" VkLayer_bng_fsr4.json.in > "$manifests/VkLayer_bng_fsr4.json"
+# Replace installed libraries atomically via new inodes so active processes stay uncorrupted during upgrades.
+atomic_install() {
+    local mode="$1" src="$2" dst="$3"
+    local tmp
+    tmp=$(mktemp "${dst}.XXXXXX")
+    install -m "$mode" "$src" "$tmp"
+    mv -f "$tmp" "$dst"
+}
+
+atomic_install 0755 libVkLayer_bng_fsr4.so "$dest/libVkLayer_bng_fsr4.so"
+atomic_install 0755 amd_fidelityfx_upscaler_vk.so "$dest/amd_fidelityfx_upscaler_vk.so"
+atomic_install 0755 uninstall.sh "$dest/uninstall.sh"
+sed "s|@LIBRARY@|$dest/libVkLayer_bng_fsr4.so|" VkLayer_bng_fsr4.json.in > "$manifests/VkLayer_bng_fsr4.json.tmp"
+mv -f "$manifests/VkLayer_bng_fsr4.json.tmp" "$manifests/VkLayer_bng_fsr4.json"
 
 echo "Installed Vulkan layer & FP8 backend: $dest"
 echo "Installed implicit layer manifest:    $manifests/VkLayer_bng_fsr4.json"

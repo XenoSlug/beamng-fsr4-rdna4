@@ -99,6 +99,16 @@ Then remove `BNG_FSR4=1` from BeamNG.drive's Steam Launch Options.
 
 ---
 
+## How It Works
+
+<p align="center">
+  <img src="assets/architecture.svg" alt="beamng-fsr4-rdna4 runtime architecture diagram" width="100%" />
+</p>
+
+`VK_LAYER_BNG_fsr4` intercepts BeamNG's Vulkan device creation and `fsrCustom` passes to dispatch AMD FSR 4.1.2 FP8 via `fsr4up-vk` while falling back cleanly to native FSR 3 if hardware or extent checks fail—see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for deep-dive details (`pNext` RAII patching, reentrancy isolation, depth/layout sync).
+
+---
+
 <details>
 <summary><strong>Build from Source</strong></summary>
 
@@ -118,18 +128,6 @@ Package a redistributable tarball (including source tree for GPL-2.0 compliance)
 ```
 
 See [docs/INSTALL.md](docs/INSTALL.md) for per-distro build dependencies and environment variables (`BNG_FSR4_SHARPNESS`, `BNG_FSR4_NO_SHARPEN`, `BNG_FSR4_KEEP_FSR3`, `BNG_FSR4_USERFOLDER`).
-
-</details>
-
-<details>
-<summary><strong>How It Works</strong></summary>
-
-1. **Implicit Layer (`VK_LAYER_BNG_fsr4`)**: Hooks only `BeamNG.drive.x64` / `BeamNG.drive.x86_64` when `BNG_FSR4=1` is set and `BNG_FSR4_DISABLE=1` is absent.
-2. **Strict FP8 Gate**: Queries RADV extensions/features on physical device selection and patches `VkDeviceCreateInfo` `pNext` for cooperative matrix, float8, memory model, subgroup control, and storage format features. Unsupported GPUs receive unmodified device creation and fall back to native FSR 3.
-3. **Render Graph Replacement**: Intercepts BeamNG's `fsr3PrepareInputs`, `fsr3Accumulate`, and `fsr3Rcas` passes, reads back Halton jitter & sharpness parameters, skips redundant intermediate FSR 3 dispatches once active, and invokes `ffxDispatch` in `amd_fidelityfx_upscaler_vk.so` (`fsr4up-vk`).
-4. **Resolution & Fallback Safety**: Supports standard, ultrawide (`5120x1440`, `5120x2160`), 5K (`5120x2880`), and 8K (`7680x4320`) outputs. Out-of-range dimensions fail open only while active, and `ffxCreateContext` failures remember the failing `(renderW, renderH, outputW, outputH)` tuple to avoid per-frame stalls while automatically retrying if resolution changes.
-
-Deep dive: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/VERIFICATION.md](docs/VERIFICATION.md).
 
 </details>
 

@@ -38,7 +38,7 @@ with zipfile.ZipFile(sys.argv[1], "w", compression=zipfile.ZIP_DEFLATED) as zf:
 PY
 
 cp README.md LICENSE VERSION "$out/"
-cp assets/banner.svg "$out/assets/"
+cp assets/banner.svg assets/architecture.svg "$out/assets/"
 cp docs/*.md "$out/docs/"
 cp third_party/fsr4up-vk/LICENSE third_party/fsr4up-vk/THIRD_PARTY_NOTICES.md "$out/notices/fsr4up-vk/"
 cp third_party/amd-fidelityfx-api/LICENSE.md "$out/notices/amd-fidelityfx-api/"

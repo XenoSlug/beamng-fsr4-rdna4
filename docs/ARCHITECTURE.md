@@ -1,5 +1,9 @@
 # Architecture
 
+<p align="center">
+  <img src="../assets/architecture.svg" alt="beamng-fsr4-rdna4 runtime architecture diagram" width="100%" />
+</p>
+
 ## Overview & Path Selection
 
 Two integration approaches were evaluated after auditing [`Mob1K7105/beamng-fsr4-linux`](https://github.com/Mob1K7105/beamng-fsr4-linux) and [`auz466/fsr4up-vk`](https://github.com/auz466/fsr4up-vk):
